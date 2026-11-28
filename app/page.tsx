@@ -67,7 +67,7 @@ export default function HomePage() {
 
   useEffect(() => {
     localStorage.setItem("bounce-drop-save-v1", JSON.stringify({ balance, inventory, history, farmHits, farmBonus }));
-  }, [balance, inventory, history, farmHits]);
+  }, [balance, inventory, history, farmHits, farmBonus]);
 
   useEffect(() => {
     if (!toast) return;
@@ -85,10 +85,11 @@ export default function HomePage() {
   }
 
   function awardSkin(skin: Skin, source: string) {
-    const owned = { ...skin, uid: crypto.randomUUID(), obtainedAt: Date.now() };
+    const enriched = { ...skin, image: skin.image ?? catalog.find((item) => item.id === skin.id)?.image };
+    const owned = { ...enriched, uid: crypto.randomUUID(), obtainedAt: Date.now() };
     setInventory((prev) => [owned, ...prev]);
     addLog(source, skin.name, "violet");
-    setLastDrop(skin);
+    setLastDrop(enriched);
   }
 
   async function openCase() {

@@ -57,6 +57,7 @@ export default function HomePage() {
         setInventory(Array.isArray(data.inventory) ? data.inventory : []);
         setHistory(Array.isArray(data.history) ? data.history : []);
         setFarmHits(typeof data.farmHits === "number" ? data.farmHits : 0);
+        setFarmBonus(Boolean(data.farmBonus));
       }
     } catch { /* start with the demo profile */ }
     fetch("/api/catalog").then((r) => r.json()).then((data) => {
@@ -65,7 +66,7 @@ export default function HomePage() {
   }, []);
 
   useEffect(() => {
-    localStorage.setItem("bounce-drop-save-v1", JSON.stringify({ balance, inventory, history, farmHits }));
+    localStorage.setItem("bounce-drop-save-v1", JSON.stringify({ balance, inventory, history, farmHits, farmBonus }));
   }, [balance, inventory, history, farmHits]);
 
   useEffect(() => {
@@ -113,18 +114,24 @@ export default function HomePage() {
     }
   }
 
-  function runUpgrade() {
+  async function runUpgrade() {
     if (!selectedSkin || !upgradeTarget || upgradeBusy) return;
     const fee = 100;
     if (balance < fee) { setToast("Не хватает коинов для апгрейда"); return; }
     setBalance((v) => v - fee);
     setUpgradeBusy(true);
-    window.setTimeout(() => {
-      const chance = Math.min(0.82, Math.max(0.08, selectedSkin.value / Math.max(upgradeTarget.value, 1)));
-      const won = Math.random() < chance;
+    try {
+      const response = await fetch("/api/upgrade", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sourceId: selectedSkin.id, targetId: upgradeTarget.id })
+      });
+      if (!response.ok) throw new Error("Upgrade failed");
+      const data = await response.json();
+      await new Promise((resolve) => window.setTimeout(resolve, 1500));
       setInventory((prev) => prev.filter((item) => item.uid !== selectedSkin.uid));
-      if (won) {
-        awardSkin(upgradeTarget, "Успешный апгрейд");
+      if (data.won) {
+        awardSkin(data.drop, "Успешный апгрейд");
         setToast("Апгрейд успешен!");
       } else {
         addLog("Апгрейд не удался", selectedSkin.name, "red");
@@ -132,20 +139,32 @@ export default function HomePage() {
       }
       setUpgradeInput(null);
       setUpgradeTarget(null);
+    } catch {
+      setBalance((v) => v + fee);
+      setToast("Ошибка апгрейда. Комиссия возвращена.");
+    } finally {
       setUpgradeBusy(false);
-    }, 1700);
+    }
   }
 
-  function runContract() {
+  async function runContract() {
     if (contractItems.length < 3) { setToast("Выбери минимум 3 предмета"); return; }
-    const value = contractItems.reduce((sum, item) => sum + item.value, 0);
-    const pool = catalog.filter((skin) => skin.value > value * 0.55 && skin.value <= value * 1.65);
-    const result = pool[Math.floor(Math.random() * Math.max(pool.length, 1))] ?? catalog[0];
-    const ids = new Set(contractIds);
-    setInventory((prev) => prev.filter((item) => !ids.has(item.uid)));
-    setContractIds([]);
-    awardSkin(result, "Контракт");
-    setToast("Контракт собран!");
+    try {
+      const response = await fetch("/api/contract", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ itemIds: contractItems.map((item) => item.id) })
+      });
+      if (!response.ok) throw new Error("Contract failed");
+      const data = await response.json();
+      const ids = new Set(contractIds);
+      setInventory((prev) => prev.filter((item) => !ids.has(item.uid)));
+      setContractIds([]);
+      awardSkin(data.drop, "Контракт");
+      setToast("Контракт собран!");
+    } catch {
+      setToast("Не удалось собрать контракт. Попробуй ещё раз.");
+    }
   }
 
   function hitTarget() {

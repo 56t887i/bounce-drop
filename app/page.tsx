@@ -34,6 +34,8 @@ const rarityName: Record<string, string> = {
 
 export default function HomePage() {
   const [section, setSection] = useState<Section>("cases");
+  const [caseSearch, setCaseSearch] = useState("");
+  const [caseCategory, setCaseCategory] = useState("Все кейсы");
   const [balance, setBalance] = useState(5000);
   const [inventory, setInventory] = useState<OwnedSkin[]>([]);
   const [history, setHistory] = useState<LogEntry[]>([]);
@@ -158,6 +160,11 @@ export default function HomePage() {
 
   const ownedValue = useMemo(() => inventory.reduce((sum, item) => sum + item.value, 0), [inventory]);
   const activeCase = CASES.find((item) => item.id === selectedCase) ?? CASES[0];
+  const visibleCases = CASES.filter((item) => {
+    const matchesSearch = (item.name + " " + item.subtitle).toLowerCase().includes(caseSearch.toLowerCase());
+    const matchesCategory = caseCategory === "Все кейсы" || (caseCategory === "Бюджетные" && item.price <= 650) || (caseCategory === "Премиум" && item.price > 650) || (caseCategory === "Ножи" && item.drops.some((id) => id.includes("knife") || id.includes("karambit") || id.includes("butterfly") || id.includes("bayonet")));
+    return matchesSearch && matchesCategory;
+  });
   const selectedUpgradeItems = inventory.filter((item) => upgradeSources.includes(item.uid));
   const upgradeSourceValue = selectedUpgradeItems.reduce((sum, item) => sum + item.value, 0) + upgradeBoost;
   const upgradeTarget = catalog.find((item) => item.id === upgradeTargetId) ?? null;
@@ -388,64 +395,56 @@ export default function HomePage() {
   return (
     <main className="app-shell">
       <div className="ambient ambient-one" /><div className="ambient ambient-two" />
-      <aside className={mobileMenu ? "sidebar sidebar-open" : "sidebar"}>
-        <button className="brand" onClick={() => changeSection("cases")} aria-label="На главную">
-          <span className="brand-mark"><span /></span>
-          <span className="brand-type">BOUNCE<span>DROP</span><small>CASE SIMULATOR</small></span>
-        </button>
-        <div className="side-label">МЕНЮ</div>
-        <nav className="side-nav">
-          {nav.map((item) => {
-            const Icon = item.icon;
-            return <button key={item.id} className={section === item.id ? "nav-link active" : "nav-link"} onClick={() => changeSection(item.id)}>
-              <Icon size={18} strokeWidth={1.8} /><span>{item.label}</span>{section === item.id && <i />}
-            </button>;
-          })}
-        </nav>
-        <div className="sidebar-bottom">
-          <div className="online-indicator"><span />СИМУЛЯТОР АКТИВЕН</div>
-          <div className="side-note"><Shield size={14} /> Только виртуальные предметы и коины</div>
-          <div className="version">BOUNCE DROP <span>v0.1.0</span></div>
-        </div>
-      </aside>
-
-      {mobileMenu && <button className="mobile-backdrop" onClick={() => setMobileMenu(false)} aria-label="Закрыть меню" />}
       <section className="main-area">
-        <header className="topbar">
-          <button className="mobile-menu-btn" onClick={() => setMobileMenu(true)} aria-label="Открыть меню"><Menu size={21} /></button>
-          <div className="breadcrumb"><span>BOUNCE DROP</span><ChevronRight size={13} />{nav.find((n) => n.id === section)?.label}</div>
+        <header className="topbar magic-header">
+          <button className="brand" onClick={() => changeSection("cases")} aria-label="На главную">
+            <span className="brand-mark"><span /></span>
+            <span className="brand-type">BOUNCE<span>DROP</span><small>CASE SIMULATOR</small></span>
+          </button>
+          <button className="mobile-menu-btn" onClick={() => setMobileMenu((v) => !v)} aria-label="Открыть меню"><Menu size={21} /></button>
+          <nav className="magic-nav">
+            {nav.map((item) => { const Icon = item.icon; return <button key={item.id} className={section === item.id ? "magic-nav-link active" : "magic-nav-link"} onClick={() => changeSection(item.id)}><Icon size={16} /><span>{item.label}</span></button>; })}
+          </nav>
           <div className="topbar-right">
             <div className="balance-pill"><span className="coin-symbol">◈</span><strong>{fmt(balance)}</strong><small>COINS</small><button onClick={() => changeSection("farm")} aria-label="Получить коины"><Plus size={14} /></button></div>
             <button className={yandexUser ? "avatar avatar-user" : "avatar"} onClick={() => changeSection("profile")} title={yandexUser ? yandexUser.displayName : "Профиль"}>{yandexUser?.avatarUrl ? <img src={yandexUser.avatarUrl} alt="" /> : yandexUser ? yandexUser.displayName.slice(0, 1).toUpperCase() : "BD"}</button>
           </div>
         </header>
+        {mobileMenu && <nav className="magic-mobile-nav">{nav.map((item) => { const Icon = item.icon; return <button key={item.id} onClick={() => changeSection(item.id)}><Icon size={17} />{item.label}</button>; })}</nav>}
 
         <div className="page-content">
           {section === "cases" && <section className="view-section">
-            {!caseDetailOpen && (<div className="hero-banner">
-              <div className="hero-copy">
-                <div className="eyebrow"><span className="eyebrow-dot" /> DROP SEASON 01 <span className="eyebrow-line" /></div>
-                <h1>ТВОЙ СЛЕДУЮЩИЙ<br /><em>ЛУЧШИЙ ДРОП.</em></h1>
-                <p>Открывай кейсы. Собирай редкие скины.<br />Проверь, что скрывается внутри.</p>
-                <button className="primary-btn" onClick={() => document.getElementById("case-grid")?.scrollIntoView({ behavior: "smooth" })}>Выбрать кейс <ChevronRight size={16} /></button>
+            {!caseDetailOpen && <div className="magic-home">
+              <div className="magic-livebar"><div className="magic-live-title"><i /> LIVE <span>АКТИВНОСТЬ</span></div><div className="magic-live-items">{catalog.slice(0,8).map((skin) => <div className="magic-live-item" key={skin.id}><SkinArtwork skin={skin} /><span>{skin.name}</span><b>◈ {fmt(skin.value)}</b></div>)}</div><span className="magic-demo-note">ПРИМЕРЫ ПРЕДМЕТОВ</span></div>
+              <div className="magic-promos">
+                <button className="magic-promo magic-promo-secret" onClick={() => { setSelectedCase("dragon"); setCaseDetailOpen(true); }}><span className="magic-promo-kicker">BOUNCE DROP / SPECIAL</span><strong>СЕКРЕТНЫЙ КЕЙС</strong><small>Попробуй получить редкий предмет</small><b>ОТКРЫТЬ <ChevronRight size={14} /></b><div className="magic-promo-orb">?</div></button>
+                <button className="magic-promo magic-promo-bonus" onClick={() => changeSection("farm")}><span className="magic-promo-kicker">DAILY ACTIVITY</span><strong>БОНУСНЫЕ АКТИВНОСТИ</strong><small>Пополняй виртуальный баланс</small><b>ПЕРЕЙТИ <ChevronRight size={14} /></b><div className="magic-promo-icon"><Gift size={42} /></div></button>
+                <button className="magic-promo magic-promo-top" onClick={() => changeSection("leaderboard")}><span className="magic-promo-kicker">TOP PLAYERS</span><strong>РЕЙТИНГ ИГРОКОВ</strong><small>Сравни свой результат</small><b>СМОТРЕТЬ <ChevronRight size={14} /></b><div className="magic-promo-icon"><Trophy size={42} /></div></button>
               </div>
-              <div className="hero-art">
-                <div className="hero-orbit orbit-a" /><div className="hero-orbit orbit-b" />
-                <div className="hero-cube"><div className="cube-top" /><div className="cube-front">BD<span>01</span></div><div className="cube-side" /></div>
-                <div className="hero-chip chip-one">RARE DROP</div><div className="hero-chip chip-two">01 / 04</div>
-                <div className="hero-glow" />
+            </div>}
+            {!caseDetailOpen ? <>
+              <div className="magic-catalog-head" id="case-grid">
+                <div><span className="eyebrow">BOUNCE DROP / CASE CATALOG</span><h2>Кейсы</h2><p>Выбирай коллекцию и смотри, какие предметы могут выпасть.</p></div>
+                <label className="magic-case-search"><Search size={16} /><input value={caseSearch} onChange={(event) => setCaseSearch(event.target.value)} placeholder="Поиск кейса..." /></label>
               </div>
-              <div className="hero-index">01 <span>/</span> 04</div>
-            </div>)}
-                        {!caseDetailOpen ? <>
-              <div className="section-heading" id="case-grid"><div><div className="eyebrow">КОЛЛЕКЦИЯ КЕЙСОВ</div><h2>Выбери свой дроп</h2></div><div className="section-meta"><span className="live-dot" /> 4 КЕЙСА ДОСТУПНО</div></div>
-              <div className="case-grid">
-                {CASES.map((item, index) => <motion.button whileHover={{ y: -7 }} whileTap={{ scale: .98 }} key={item.id} onClick={() => { setSelectedCase(item.id); setLastDrop(null); setCaseDetailOpen(true); }} className={selectedCase === item.id ? "case-card selected " + item.accent : "case-card " + item.accent}>
-                  <div className="case-card-top"><span>CASE / 0{index + 1}</span><span className="case-status">AVAILABLE</span></div>
-                  <div className="case-visual case-visual-art"><div className="case-aura" />{[0,1,2].map((offset) => { const skin = catalog.find((entry) => entry.id === item.drops[offset]) ?? SKINS.find((entry) => entry.id === item.drops[offset])!; return <div className={"case-weapon case-weapon-" + offset} key={skin.id}><SkinArtwork skin={skin} large /></div>; })}<span className="case-art-tag">BOUNCE / DROP</span></div>
-                  <div className="case-card-info"><div><h3>{item.name}</h3><p>{item.subtitle}</p></div><div className="case-price"><span>◈</span>{fmt(item.price)}</div></div>
-                  <div className="case-card-bottom"><span>СОДЕРЖИМОЕ КЕЙСА</span><ChevronRight size={15} /></div>
-                </motion.button>)}
+              <div className="magic-catalog-layout">
+                <aside className="magic-filter">
+                  <div className="magic-filter-title"><SlidersHorizontal size={16} /> ФИЛЬТРЫ <button onClick={() => { setCaseCategory("Все кейсы"); setCaseSearch(""); }}>СБРОСИТЬ</button></div>
+                  <div className="magic-filter-group"><b>КАТЕГОРИЯ КЕЙСОВ</b>{["Все кейсы","Бюджетные","Премиум","Ножи"].map((category) => <button key={category} className={caseCategory === category ? "active" : ""} onClick={() => setCaseCategory(category)}><span>{category}</span><i>{category === "Все кейсы" ? CASES.length : category === "Бюджетные" ? CASES.filter((c) => c.price <= 650).length : category === "Премиум" ? CASES.filter((c) => c.price > 650).length : CASES.filter((c) => c.drops.some((id) => id.includes("knife") || id.includes("karambit") || id.includes("butterfly") || id.includes("bayonet"))).length}</i></button>)}</div>
+                  <div className="magic-filter-foot"><Shield size={13} /> Только виртуальные коины</div>
+                </aside>
+                <div className="magic-case-results">
+                  <div className="magic-case-results-head"><strong>{caseCategory}</strong><span>{visibleCases.length} КЕЙСА</span></div>
+                  <div className="case-grid">
+                    {visibleCases.map((item, index) => <motion.button whileHover={{ y: -5 }} whileTap={{ scale: .985 }} key={item.id} onClick={() => { setSelectedCase(item.id); setLastDrop(null); setCaseDetailOpen(true); }} className={selectedCase === item.id ? "case-card selected " + item.accent : "case-card " + item.accent}>
+                      <div className="case-card-top"><span>CASE / {String(index + 1).padStart(2,"0")}</span><span className="case-status">AVAILABLE</span></div>
+                      <div className="case-visual case-visual-art"><div className="case-aura" />{[0,1,2].map((offset) => { const skin = catalog.find((entry) => entry.id === item.drops[offset]) ?? SKINS.find((entry) => entry.id === item.drops[offset])!; return <div className={"case-weapon case-weapon-" + offset} key={skin.id}><SkinArtwork skin={skin} large /></div>; })}<span className="case-art-tag">BOUNCE / DROP</span></div>
+                      <div className="case-card-info"><div><h3>{item.name}</h3><p>{item.subtitle}</p></div><div className="case-price"><span>◈</span>{fmt(item.price)}</div></div>
+                      <div className="case-card-bottom"><span>СОДЕРЖИМОЕ КЕЙСА</span><ChevronRight size={15} /></div>
+                    </motion.button>)}
+                    {!visibleCases.length && <div className="magic-no-cases">Ничего не найдено. Измени фильтр или поисковый запрос.</div>}
+                  </div>
+                </div>
               </div>
             </> : <div className="case-detail-heading">
               <button className="case-back-btn" onClick={() => { setCaseDetailOpen(false); setLastDrop(null); }}><ChevronRight size={15} /> ВСЕ КЕЙСЫ</button>

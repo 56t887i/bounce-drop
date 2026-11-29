@@ -43,6 +43,7 @@ export default function HomePage() {
   const [upgradeTarget, setUpgradeTarget] = useState<Skin | null>(null);
   const [upgradeBusy, setUpgradeBusy] = useState(false);
   const [contractIds, setContractIds] = useState<string[]>([]);
+  const [contractBusy, setContractBusy] = useState(false);
   const [farmHits, setFarmHits] = useState(0);
   const [targetPos, setTargetPos] = useState({ x: 52, y: 48 });
   const [farmBonus, setFarmBonus] = useState(false);
@@ -80,6 +81,7 @@ export default function HomePage() {
   const activeCase = CASES.find((item) => item.id === selectedCase) ?? CASES[0];
   const selectedSkin = inventory.find((item) => item.uid === upgradeInput);
   const contractItems = inventory.filter((item) => contractIds.includes(item.uid));
+  const upgradeChance = selectedSkin && upgradeTarget ? Math.min(82, Math.max(8, Math.round(selectedSkin.value / upgradeTarget.value * 100))) : 0;
 
   function addLog(label: string, detail: string, tone = "mint") {
     setHistory((prev) => [{ id: crypto.randomUUID(), label, detail, time: Date.now(), tone }, ...prev].slice(0, 30));
@@ -152,7 +154,8 @@ export default function HomePage() {
   }
 
   async function runContract() {
-    if (contractItems.length < 3) { setToast("Выбери минимум 3 предмета"); return; }
+    if (contractBusy || contractItems.length < 3) { if (contractItems.length < 3) setToast("Выбери минимум 3 предмета"); return; }
+    setContractBusy(true);
     try {
       const response = await fetch("/api/contract", {
         method: "POST",
@@ -167,8 +170,22 @@ export default function HomePage() {
       awardSkin(data.drop, "Контракт");
       setToast("Контракт собран!");
     } catch {
-      setToast("Не удалось собрать контракт. Попробуй ещё раз.");
+      setToast("Не удалось собрать контракт. Предметы сохранены.");
+    } finally {
+      setContractBusy(false);
     }
+  }
+
+  function sellSkin(uid: string) {
+    const item = inventory.find((entry) => entry.uid === uid);
+    if (!item) return;
+    const payout = Math.max(1, Math.floor(item.value * 0.7));
+    setInventory((prev) => prev.filter((entry) => entry.uid !== uid));
+    setContractIds((prev) => prev.filter((id) => id !== uid));
+    if (upgradeInput === uid) setUpgradeInput(null);
+    setBalance((prev) => prev + payout);
+    addLog("Продажа предмета", `${item.name} · +${fmt(payout)} коинов`);
+    setToast(`Продано за ${fmt(payout)} коинов`);
   }
 
   function hitTarget() {
@@ -277,7 +294,7 @@ export default function HomePage() {
                 <div className="panel-title"><span>01 / ТВОЙ ПРЕДМЕТ</span><b>{inventory.length} ПРЕДМЕТОВ</b></div>
                 <div className="skin-picker">{inventory.length ? inventory.map((item) => <button key={item.uid} className={upgradeInput === item.uid ? "skin-pick active" : "skin-pick"} onClick={() => setUpgradeInput(item.uid)}><SkinArtwork skin={item} /><span>{item.name}</span><b>◈ {fmt(item.value)}</b></button>) : <EmptyState text="Инвентарь пока пуст" />}</div>
               </div>
-              <div className="upgrade-center"><div className="upgrade-wheel"><div className="wheel-inner"><Crosshair size={30} /><span>{selectedSkin && upgradeTarget ? Math.min(82, Math.max(8, Math.round(selectedSkin.value / upgradeTarget.value * 100))) : 0}%</span><small>ШАНС</small></div></div><ArrowDownUp size={23} className="upgrade-arrow" /><div className="upgrade-fee">КОМИССИЯ <b>◈ 100</b></div><button className="primary-btn upgrade-btn" disabled={!selectedSkin || !upgradeTarget || upgradeBusy} onClick={runUpgrade}>{upgradeBusy ? "ПРОВЕРКА..." : "ПРОКАЧАТЬ"}</button></div>
+              <div className="upgrade-center"><div className="upgrade-wheel" style={{ background: `conic-gradient(var(--mint) ${upgradeChance * 3.6}deg, rgba(255,255,255,.055) 0deg)` }}><div className="wheel-inner"><Crosshair size={30} /><span>{upgradeChance}%</span><small>ШАНС</small></div></div><ArrowDownUp size={23} className="upgrade-arrow" /><div className="upgrade-fee">КОМИССИЯ <b>◈ 100</b></div><button className="primary-btn upgrade-btn" disabled={!selectedSkin || !upgradeTarget || upgradeBusy} onClick={runUpgrade}>{upgradeBusy ? "ПРОВЕРКА..." : "ПРОКАЧАТЬ"}</button></div>
               <div className="upgrade-select-panel target-panel"><div className="panel-title"><span>02 / ЦЕЛЬ</span><b>ВЫБЕРИ ПРЕДМЕТ</b></div><div className="skin-picker">{catalog.filter((skin) => skin.value >= (selectedSkin?.value ?? 0) * 1.15).slice(0, 14).map((item) => <button key={item.id} className={upgradeTarget?.id === item.id ? "skin-pick active" : "skin-pick"} onClick={() => setUpgradeTarget(item)}><SkinArtwork skin={item} /><span>{item.name}</span><b>◈ {fmt(item.value)}</b></button>)}</div></div>
             </div>
           </section>}
@@ -285,7 +302,7 @@ export default function HomePage() {
           {section === "contracts" && <section className="view-section">
             <PageTitle eyebrow="ОБЪЕДИНИ СВОИ ПРЕДМЕТЫ" title="Контракты" text="Собери минимум три скина и получи один новый предмет." />
             <div className="contract-layout">
-              <div className="contract-board"><div className="contract-board-head"><span>СЛОТЫ КОНТРАКТА</span><b>{contractItems.length} / 10</b></div><div className="contract-slots">{Array.from({ length: 10 }).map((_, i) => <button key={i} className={contractItems[i] ? "contract-slot filled" : "contract-slot"} onClick={() => contractItems[i] && setContractIds((ids) => ids.filter((id) => id !== contractItems[i].uid))}>{contractItems[i] ? <><SkinArtwork skin={contractItems[i]} /><span>{contractItems[i].name}</span><X size={13} /></> : <Plus size={20} />}</button>)}</div><div className="contract-summary"><div><small>ОБЩАЯ ЦЕННОСТЬ</small><b>◈ {fmt(contractItems.reduce((s, i) => s + i.value, 0))}</b></div><div><small>МИНИМУМ</small><b>3 ПРЕДМЕТА</b></div></div><button className="primary-btn contract-btn" disabled={contractItems.length < 3} onClick={runContract}><Sparkles size={16} /> СОЗДАТЬ КОНТРАКТ</button></div>
+              <div className="contract-board"><div className="contract-board-head"><span>СЛОТЫ КОНТРАКТА</span><b>{contractItems.length} / 10</b></div><div className="contract-slots">{Array.from({ length: 10 }).map((_, i) => <button key={i} className={contractItems[i] ? "contract-slot filled" : "contract-slot"} onClick={() => contractItems[i] && setContractIds((ids) => ids.filter((id) => id !== contractItems[i].uid))}>{contractItems[i] ? <><SkinArtwork skin={contractItems[i]} /><span>{contractItems[i].name}</span><X size={13} /></> : <Plus size={20} />}</button>)}</div><div className="contract-summary"><div><small>ОБЩАЯ ЦЕННОСТЬ</small><b>◈ {fmt(contractItems.reduce((s, i) => s + i.value, 0))}</b></div><div><small>МИНИМУМ</small><b>3 ПРЕДМЕТА</b></div></div><button className="primary-btn contract-btn" disabled={contractItems.length < 3 || contractBusy} onClick={runContract}>{contractBusy ? <><RotateCw className="spin" size={16} /> СОБИРАЕМ...</> : <><Sparkles size={16} /> СОЗДАТЬ КОНТРАКТ</>}</button></div>
               <div className="contract-inventory"><div className="panel-title"><span>ТВОЙ ИНВЕНТАРЬ</span><b>{inventory.length} ITEMS</b></div>{inventory.length ? <div className="contract-pick-grid">{inventory.map((item) => <button key={item.uid} className={contractIds.includes(item.uid) ? "contract-pick active" : "contract-pick"} onClick={() => setContractIds((ids) => ids.includes(item.uid) ? ids.filter((id) => id !== item.uid) : ids.length < 10 ? [...ids, item.uid] : ids)}><SkinArtwork skin={item} /><span>{item.name}</span><b>◈ {fmt(item.value)}</b>{contractIds.includes(item.uid) && <i><Check size={12} /></i>}</button>)}</div> : <EmptyState text="Сначала открой несколько кейсов" />}</div>
             </div>
           </section>}
@@ -302,7 +319,7 @@ export default function HomePage() {
             <PageTitle eyebrow="ТВОЯ КОЛЛЕКЦИЯ" title="Профиль" text="Статистика, предметы и последние действия." />
             <div className="profile-hero"><div className="profile-avatar">BD</div><div className="profile-user"><span className="eyebrow">PLAYER / 000001</span><h2>Drop Hunter</h2><p>Участник BOUNCE DROP</p></div><div className="profile-rank"><Crown size={17} /><span>ROOKIE</span><small>УРОВЕНЬ 01</small></div></div>
             <div className="stats-grid"><Stat icon={<Wallet />} label="Баланс" value={fmt(balance)} suffix="COINS" /><Stat icon={<Package />} label="Предметов" value={String(inventory.length)} /><Stat icon={<Trophy />} label="Стоимость коллекции" value={fmt(ownedValue)} suffix="COINS" /><Stat icon={<Activity />} label="Попаданий в фарме" value={fmt(farmHits)} /></div>
-            <div className="profile-columns"><div className="profile-box"><div className="panel-title"><span>МОЙ ИНВЕНТАРЬ</span><b>{inventory.length} ITEMS</b></div>{inventory.length ? <div className="inventory-grid">{inventory.map((item) => <div key={item.uid} className="inventory-item"><SkinArtwork skin={item} /><span>{item.name}</span><small>{rarityName[item.rarity]}</small><b>◈ {fmt(item.value)}</b></div>)}</div> : <EmptyState text="Здесь появятся твои первые дропы" />}</div><div className="profile-box history-box"><div className="panel-title"><span>ИСТОРИЯ</span><History size={15} /></div>{history.length ? history.slice(0, 9).map((entry) => <div className="history-row" key={entry.id}><span className={"history-icon " + entry.tone}><Activity size={14} /></span><div><b>{entry.label}</b><small>{entry.detail}</small></div><time>{new Date(entry.time).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}</time></div>) : <EmptyState text="История пока пуста" />}</div></div>
+            <div className="profile-columns"><div className="profile-box"><div className="panel-title"><span>МОЙ ИНВЕНТАРЬ</span><b>{inventory.length} ITEMS</b></div>{inventory.length ? <div className="inventory-grid">{inventory.map((item) => <div key={item.uid} className="inventory-item"><SkinArtwork skin={item} /><span>{item.name}</span><small>{rarityName[item.rarity]}</small><b>◈ {fmt(item.value)}</b><button className="inventory-sell" onClick={() => sellSkin(item.uid)}>ПРОДАТЬ · +{fmt(Math.floor(item.value * 0.7))}</button></div>)}</div> : <EmptyState text="Здесь появятся твои первые дропы" />}</div><div className="profile-box history-box"><div className="panel-title"><span>ИСТОРИЯ</span><History size={15} /></div>{history.length ? history.slice(0, 9).map((entry) => <div className="history-row" key={entry.id}><span className={"history-icon " + entry.tone}><Activity size={14} /></span><div><b>{entry.label}</b><small>{entry.detail}</small></div><time>{new Date(entry.time).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}</time></div>) : <EmptyState text="История пока пуста" />}</div></div>
           </section>}
           <footer className="page-footer"><span>© 2026 BOUNCE DROP</span><span>НЕЗАВИСИМЫЙ ФАН-СИМУЛЯТОР · НЕ СВЯЗАН С VALVE</span><span>ВИРТУАЛЬНАЯ ЭКОНОМИКА</span></footer>
         </div>

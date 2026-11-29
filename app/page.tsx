@@ -501,7 +501,7 @@ export default function HomePage() {
 
               <div className="upgrade-dial-panel">
                 <div className="upgrade-dial-label"><span>PROBABILITY ENGINE</span><b>{upgradeBusy ? "CALCULATING" : "LIVE CHANCE"}</b></div>
-                <div className={upgradeBusy ? "upgrade-dial is-spinning" : "upgrade-dial"} style={{ "--chance-angle": (upgradeChance * 3.6) + "deg" } as React.CSSProperties}>
+                <div className={upgradeBusy ? (upgradeFast ? "upgrade-dial is-spinning fast" : "upgrade-dial is-spinning") : "upgrade-dial"} style={{ "--chance-angle": (upgradeChance * 3.6) + "deg" } as React.CSSProperties}>
                   <div className="upgrade-dial-track" />
                   <div className="upgrade-dial-ticks" />
                   <div className="upgrade-dial-zone" />

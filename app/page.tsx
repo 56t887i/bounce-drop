@@ -162,12 +162,14 @@ export default function HomePage() {
   const activeCase = CASES.find((item) => item.id === selectedCase) ?? CASES[0];
   const visibleCases = CASES.filter((item) => {
     const matchesSearch = (item.name + " " + item.subtitle).toLowerCase().includes(caseSearch.toLowerCase());
-    const matchesCategory = caseCategory === "Все кейсы" || (caseCategory === "Бюджетные" && item.price <= 650) || (caseCategory === "Премиум" && item.price > 650) || (caseCategory === "Ножи" && item.drops.some((id) => id.includes("knife") || id.includes("karambit") || id.includes("butterfly") || id.includes("bayonet")));
+    const categoryMap: Record<string, string> = { "Бюджетные": "budget", "Популярные": "popular", "Премиум": "premium", "Ножи": "knives" };
+    const matchesCategory = caseCategory === "Все кейсы" || item.category === categoryMap[caseCategory];
     return matchesSearch && matchesCategory;
   });
   const selectedUpgradeItems = inventory.filter((item) => upgradeSources.includes(item.uid));
   const upgradeSourceValue = selectedUpgradeItems.reduce((sum, item) => sum + item.value, 0) + upgradeBoost;
-  const upgradeTarget = catalog.find((item) => item.id === upgradeTargetId) ?? null;
+  const foundUpgradeTarget = catalog.find((item) => item.id === upgradeTargetId) ?? null;
+  const upgradeTarget = foundUpgradeTarget && foundUpgradeTarget.value > upgradeSourceValue ? foundUpgradeTarget : null;
   const contractItems = inventory.filter((item) => contractIds.includes(item.uid));
   const upgradeChance = upgradeTarget && upgradeSourceValue > 0
     ? Math.min(95, Math.max(0.5, upgradeSourceValue / upgradeTarget.value * 100))
@@ -190,7 +192,8 @@ export default function HomePage() {
   }
 
   async function openCase() {
-    if (opening || balance < activeCase.price) return;
+    if (opening) return;
+    if (balance < activeCase.price) { setToast("Не хватает коинов для открытия этого кейса"); return; }
     setBalance((v) => v - activeCase.price);
     setOpening(true);
     setLastDrop(null);
@@ -202,10 +205,11 @@ export default function HomePage() {
       });
       if (!response.ok) throw new Error("Не удалось открыть кейс");
       const data = await response.json();
+      const winningDrop = { ...data.drop, image: data.drop.image ?? catalog.find((item) => item.id === data.drop.id)?.image };
       const fillers = Array.from({ length: 50 }, () => catalog[Math.floor(Math.random() * catalog.length)]);
-      setRouletteItems([...fillers, data.drop, ...Array.from({ length: 15 }, () => catalog[Math.floor(Math.random() * catalog.length)])]);
+      setRouletteItems([...fillers, winningDrop, ...Array.from({ length: 15 }, () => catalog[Math.floor(Math.random() * catalog.length)])]);
       await new Promise((resolve) => window.setTimeout(resolve, 11500));
-      awardSkin(data.drop, "Открытие кейса");
+      awardSkin(winningDrop, "Открытие кейса");
     } catch {
       setBalance((v) => v + activeCase.price);
       setToast("Ошибка открытия. Монеты возвращены.");
@@ -224,10 +228,10 @@ export default function HomePage() {
     if (upgradeSourceValue <= 0) { setToast("Сначала выбери предметы из инвентаря"); return; }
     const desired = isChance ? upgradeSourceValue / (value / 100) : upgradeSourceValue * value;
     const candidates = catalog.filter((item) => item.value > upgradeSourceValue);
-    const pool = candidates.length ? candidates : catalog;
-    const nearest = pool.reduce((best, item) =>
-      Math.abs(item.value - desired) < Math.abs(best.value - desired) ? item : best, pool[0]);
-    setUpgradeTargetId(nearest?.id ?? null);
+    if (!candidates.length) { setUpgradeTargetId(null); setToast("В каталоге нет предметов дороже выбранных. Убери доплату или выбери другие скины."); return; }
+    const nearest = candidates.reduce((best, item) =>
+      Math.abs(item.value - desired) < Math.abs(best.value - desired) ? item : best, candidates[0]);
+    setUpgradeTargetId(nearest.id);
   }
 
   async function runUpgrade() {
@@ -430,7 +434,7 @@ export default function HomePage() {
               <div className="magic-catalog-layout">
                 <aside className="magic-filter">
                   <div className="magic-filter-title"><SlidersHorizontal size={16} /> ФИЛЬТРЫ <button onClick={() => { setCaseCategory("Все кейсы"); setCaseSearch(""); }}>СБРОСИТЬ</button></div>
-                  <div className="magic-filter-group"><b>КАТЕГОРИЯ КЕЙСОВ</b>{["Все кейсы","Бюджетные","Премиум","Ножи"].map((category) => <button key={category} className={caseCategory === category ? "active" : ""} onClick={() => setCaseCategory(category)}><span>{category}</span><i>{category === "Все кейсы" ? CASES.length : category === "Бюджетные" ? CASES.filter((c) => c.price <= 650).length : category === "Премиум" ? CASES.filter((c) => c.price > 650).length : CASES.filter((c) => c.drops.some((id) => id.includes("knife") || id.includes("karambit") || id.includes("butterfly") || id.includes("bayonet"))).length}</i></button>)}</div>
+                  <div className="magic-filter-group"><b>КАТЕГОРИЯ КЕЙСОВ</b>{["Все кейсы","Бюджетные","Популярные","Премиум","Ножи"].map((category) => { const key = ({ "Бюджетные": "budget", "Популярные": "popular", "Премиум": "premium", "Ножи": "knives" } as Record<string, string>)[category]; const count = category === "Все кейсы" ? CASES.length : CASES.filter((item) => item.category === key).length; return <button key={category} className={caseCategory === category ? "active" : ""} onClick={() => setCaseCategory(category)}><span>{category}</span><i>{count}</i></button>; })}</div>
                   <div className="magic-filter-foot"><Shield size={13} /> Только виртуальные коины</div>
                 </aside>
                 <div className="magic-case-results">

@@ -62,12 +62,35 @@ export const SKINS: Skin[] = [
 ];
 
 const skinIds = SKINS.map((skin) => skin.id);
+const skinsBy = (predicate: (skin: Skin) => boolean) => SKINS.filter(predicate).map((skin) => skin.id);
+const pistolIds = skinsBy((skin) => /glock|usp|desert-eagle|p250|five-seven|tec9/i.test(skin.id));
+const rifleIds = skinsBy((skin) => /ak-|m4|famas|galil|aug|sg-|mac10|mp7|ump|p90|mp9|nova/i.test(skin.id));
+const awpIds = skinsBy((skin) => /awp|ssg/i.test(skin.id));
+const knifeIds = skinsBy((skin) => /knife|karambit|bayonet|gloves/i.test(skin.id));
+const covertIds = skinsBy((skin) => skin.rarity === "Covert" || skin.rarity === "Rare Special");
+const premiumIds = skinsBy((skin) => skin.value >= 3500);
+const buildPool = (preferred: string[], offset = 0) => {
+  const result = [...new Set(preferred)];
+  for (let step = 0; result.length < 30 && step < skinIds.length * 2; step++) {
+    const id = skinIds[(offset + step) % skinIds.length];
+    if (!result.includes(id)) result.push(id);
+  }
+  return result.slice(0, 30);
+};
 
 export const CASES = [
-  { id: "starter", name: "FIRST DROP", subtitle: "Первый шаг", price: 250, accent: "mint", drops: skinIds.slice(0, 30) },
-  { id: "neon", name: "NEON VISION", subtitle: "Сияй ярче", price: 650, accent: "violet", drops: skinIds.slice(8, 38) },
-  { id: "elite", name: "BLACK ELITE", subtitle: "Только лучшее", price: 1400, accent: "gold", drops: skinIds.slice(15, 45) },
-  { id: "dragon", name: "DRAGON LORE", subtitle: "Легенда внутри", price: 3200, accent: "red", drops: [...skinIds.slice(20, 50), ...skinIds.slice(0, 0)] }
+  { id: "starter", name: "FIRST DROP", subtitle: "Первый шаг", price: 250, accent: "mint", category: "budget", drops: buildPool(skinIds.slice(0, 18), 0) },
+  { id: "neon", name: "NEON VISION", subtitle: "Сияй ярче", price: 650, accent: "violet", category: "popular", drops: buildPool(skinIds.slice(8, 30), 8) },
+  { id: "elite", name: "BLACK ELITE", subtitle: "Только лучшее", price: 1400, accent: "gold", category: "premium", drops: buildPool(covertIds, 15) },
+  { id: "dragon", name: "DRAGON LORE", subtitle: "Легенда внутри", price: 3200, accent: "red", category: "premium", drops: buildPool(["awp-dragon-lore", ...premiumIds], 20) },
+  { id: "pistols", name: "PISTOL CLUB", subtitle: "Точность решает", price: 450, accent: "violet", category: "budget", drops: buildPool(pistolIds, 4) },
+  { id: "rifles", name: "RIFLE RUSH", subtitle: "Классика арсенала", price: 900, accent: "mint", category: "popular", drops: buildPool(rifleIds, 12) },
+  { id: "awp", name: "ONE SHOT", subtitle: "Один выстрел", price: 1250, accent: "gold", category: "premium", drops: buildPool(awpIds, 18) },
+  { id: "redline", name: "REDLINE", subtitle: "На пределе", price: 1800, accent: "red", category: "popular", drops: buildPool(["ak-redline", "awp-redline", "ak-bloodsport", "deagle-code-red", ...rifleIds], 6) },
+  { id: "covert", name: "COVERT OPS", subtitle: "Только тайное", price: 2800, accent: "violet", category: "premium", drops: buildPool(covertIds, 22) },
+  { id: "knives", name: "KNIFE DREAM", subtitle: "Охота за редкостью", price: 5200, accent: "gold", category: "knives", drops: buildPool(knifeIds, 27) },
+  { id: "gold", name: "GOLD RUSH", subtitle: "Дорогие находки", price: 7500, accent: "gold", category: "premium", drops: buildPool(premiumIds, 31) },
+  { id: "legend", name: "LEGENDARY", subtitle: "Вершина коллекции", price: 12000, accent: "red", category: "knives", drops: buildPool([...knifeIds, "m4a4-howl", "awp-dragon-lore"], 39) }
 ];
 
 export const RARITY_COLORS: Record<Rarity, string> = {

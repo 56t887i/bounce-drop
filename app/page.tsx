@@ -195,9 +195,9 @@ export default function HomePage() {
       });
       if (!response.ok) throw new Error("Не удалось открыть кейс");
       const data = await response.json();
-      const fillers = Array.from({ length: 28 }, () => catalog[Math.floor(Math.random() * catalog.length)]);
-      setRouletteItems([...fillers, data.drop, ...Array.from({ length: 8 }, () => catalog[Math.floor(Math.random() * catalog.length)])]);
-      await new Promise((resolve) => window.setTimeout(resolve, 7200));
+      const fillers = Array.from({ length: 50 }, () => catalog[Math.floor(Math.random() * catalog.length)]);
+      setRouletteItems([...fillers, data.drop, ...Array.from({ length: 15 }, () => catalog[Math.floor(Math.random() * catalog.length)])]);
+      await new Promise((resolve) => window.setTimeout(resolve, 11500));
       awardSkin(data.drop, "Открытие кейса");
     } catch {
       setBalance((v) => v + activeCase.price);
@@ -422,7 +422,7 @@ export default function HomePage() {
 
         <div className="page-content">
           {section === "cases" && <section className="view-section">
-            <div className="hero-banner">
+            {!caseDetailOpen && (<div className="hero-banner">
               <div className="hero-copy">
                 <div className="eyebrow"><span className="eyebrow-dot" /> DROP SEASON 01 <span className="eyebrow-line" /></div>
                 <h1>ТВОЙ СЛЕДУЮЩИЙ<br /><em>ЛУЧШИЙ ДРОП.</em></h1>
@@ -436,8 +436,8 @@ export default function HomePage() {
                 <div className="hero-glow" />
               </div>
               <div className="hero-index">01 <span>/</span> 04</div>
-            </div>
-            {!caseDetailOpen ? <>
+            </div>)}
+                        {!caseDetailOpen ? <>
               <div className="section-heading" id="case-grid"><div><div className="eyebrow">КОЛЛЕКЦИЯ КЕЙСОВ</div><h2>Выбери свой дроп</h2></div><div className="section-meta"><span className="live-dot" /> 4 КЕЙСА ДОСТУПНО</div></div>
               <div className="case-grid">
                 {CASES.map((item, index) => <motion.button whileHover={{ y: -7 }} whileTap={{ scale: .98 }} key={item.id} onClick={() => { setSelectedCase(item.id); setLastDrop(null); setCaseDetailOpen(true); }} className={selectedCase === item.id ? "case-card selected " + item.accent : "case-card " + item.accent}>
@@ -456,7 +456,7 @@ export default function HomePage() {
               <div className={opening ? "drop-stage is-opening" : "drop-stage"}>
                 <div className="drop-stage-grid" />
                 <AnimatePresence mode="wait">
-                  {opening ? <motion.div key="rolling" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: .96 }} className="roulette-wrap"><div className="roulette-pointer" /><div className="roulette-viewport"><motion.div className="roulette-track" initial={{ x: 0 }} animate={{ x: -(28 * 124 + 58) }} transition={{ duration: 7.2, ease: [0.04, 0.72, 0.08, 1] }}>{rouletteItems.map((skin, index) => <div className="roulette-card" key={`${skin.id}-${index}`} style={{ "--rarity": RARITY_COLORS[skin.rarity] } as React.CSSProperties}><SkinArtwork skin={skin} /><span>{skin.name}</span></div>)}</motion.div></div><div className="roulette-caption"><span className="live-dot" /> РУЛЕТКА ОСТАНАВЛИВАЕТСЯ...</div></motion.div>
+                  {opening ? <motion.div key="rolling" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: .96 }} className="roulette-wrap"><div className="roulette-pointer" /><div className="roulette-viewport"><motion.div className="roulette-track" initial={{ x: 0 }} animate={{ x: -(50 * 124 + 58) }} transition={{ duration: 11.5, ease: [0.04, 0.72, 0.08, 1] }}>{rouletteItems.map((skin, index) => <div className="roulette-card" key={`${skin.id}-${index}`} style={{ "--rarity": RARITY_COLORS[skin.rarity] } as React.CSSProperties}><SkinArtwork skin={skin} /><span>{skin.name}</span></div>)}</motion.div></div><div className="roulette-caption"><span className="live-dot" /> РУЛЕТКА ОСТАНАВЛИВАЕТСЯ...</div></motion.div>
                   : lastDrop ? <motion.div key="result" initial={{ opacity: 0, scale: .7, rotate: -8 }} animate={{ opacity: 1, scale: 1, rotate: 0 }} className="drop-result" style={{ "--rarity": RARITY_COLORS[lastDrop.rarity] } as React.CSSProperties}>
                     <div className="result-glow" /><div className="result-label">ТВОЙ ДРОП <Sparkles size={14} /></div>
                     <SkinArtwork skin={lastDrop} large />

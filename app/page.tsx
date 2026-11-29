@@ -13,6 +13,7 @@ import { CASES, RARITY_COLORS, SKINS, type Skin } from "@/lib/catalog";
 type Section = "cases" | "upgrade" | "contracts" | "farm" | "profile";
 type OwnedSkin = Skin & { uid: string; obtainedAt: number };
 type LogEntry = { id: string; label: string; detail: string; time: number; tone: string };
+type YandexUser = { id: string; login: string; displayName: string; avatarUrl: string | null };
 
 const nav = [
   { id: "cases" as const, label: "Кейсы", icon: Box },
@@ -49,31 +50,48 @@ export default function HomePage() {
   const [farmBonus, setFarmBonus] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [toast, setToast] = useState("");
+  const [yandexUser, setYandexUser] = useState<YandexUser | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [saveKey, setSaveKey] = useState("bounce-drop-save-v1:guest");
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem("bounce-drop-save-v1");
-      if (saved) {
-        const data = JSON.parse(saved);
-        setBalance(typeof data.balance === "number" ? data.balance : 5000);
-        setInventory(Array.isArray(data.inventory) ? data.inventory : []);
-        setHistory(Array.isArray(data.history) ? data.history : []);
-        setFarmHits(typeof data.farmHits === "number" ? data.farmHits : 0);
-        setFarmBonus(Boolean(data.farmBonus));
-      }
-    } catch { /* start with the demo profile */ }
+    let active = true;
+    async function initialize() {
+      try {
+        const response = await fetch("/api/auth/me", { cache: "no-store" });
+        const data = response.ok ? await response.json() : { user: null };
+        if (!active) return;
+        const user = data.user as YandexUser | null;
+        setYandexUser(user);
+        const key = user ? "bounce-drop-save-v1:yandex:" + user.id : "bounce-drop-save-v1:guest";
+        setSaveKey(key);
+        const saved = localStorage.getItem(key) ?? (!user ? localStorage.getItem("bounce-drop-save-v1") : null);
+        if (saved) {
+          const state = JSON.parse(saved);
+          setBalance(typeof state.balance === "number" ? state.balance : 5000);
+          setInventory(Array.isArray(state.inventory) ? state.inventory : []);
+          setHistory(Array.isArray(state.history) ? state.history : []);
+          setFarmHits(typeof state.farmHits === "number" ? state.farmHits : 0);
+          setFarmBonus(Boolean(state.farmBonus));
+        }
+      } catch { /* start with the demo profile if auth or local storage is unavailable */ }
+      finally { if (active) setAuthReady(true); }
+    }
+    void initialize();
     fetch("/api/catalog").then((r) => r.json()).then((data) => {
       if (Array.isArray(data.items)) setCatalog(data.items);
     }).catch(() => undefined);
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
+    if (!authReady) return;
     try {
-      localStorage.setItem("bounce-drop-save-v1", JSON.stringify({ version: 1, balance, inventory, history, farmHits, farmBonus }));
+      localStorage.setItem(saveKey, JSON.stringify({ version: 1, balance, inventory, history, farmHits, farmBonus }));
     } catch {
       // The game remains playable if browser storage is full or unavailable.
     }
-  }, [balance, inventory, history, farmHits, farmBonus]);
+  }, [authReady, saveKey, balance, inventory, history, farmHits, farmBonus]);
 
   useEffect(() => {
     if (!toast) return;
@@ -306,7 +324,7 @@ export default function HomePage() {
           <div className="breadcrumb"><span>BOUNCE DROP</span><ChevronRight size={13} />{nav.find((n) => n.id === section)?.label}</div>
           <div className="topbar-right">
             <div className="balance-pill"><span className="coin-symbol">◈</span><strong>{fmt(balance)}</strong><small>COINS</small><button onClick={() => changeSection("farm")} aria-label="Получить коины"><Plus size={14} /></button></div>
-            <button className="avatar" onClick={() => changeSection("profile")}>BD</button>
+            <button className={yandexUser ? "avatar avatar-user" : "avatar"} onClick={() => changeSection("profile")} title={yandexUser ? yandexUser.displayName : "Профиль"}>{yandexUser?.avatarUrl ? <img src={yandexUser.avatarUrl} alt="" /> : yandexUser ? yandexUser.displayName.slice(0, 1).toUpperCase() : "BD"}</button>
           </div>
         </header>
 
@@ -384,7 +402,7 @@ export default function HomePage() {
 
           {section === "profile" && <section className="view-section">
             <PageTitle eyebrow="ТВОЯ КОЛЛЕКЦИЯ" title="Профиль" text="Статистика, предметы и последние действия." />
-            <div className="profile-hero"><div className="profile-avatar">BD</div><div className="profile-user"><span className="eyebrow">PLAYER / 000001</span><h2>Drop Hunter</h2><p>Участник BOUNCE DROP</p></div><div className="profile-rank"><Crown size={17} /><span>ROOKIE</span><small>УРОВЕНЬ 01</small></div><div className="profile-save-tools"><button className="save-tool" onClick={exportSave}><Download size={14} /> ЭКСПОРТ</button><label className="save-tool"><Upload size={14} /> ИМПОРТ<input type="file" accept="application/json,.json" onChange={(event) => { void importSave(event.target.files?.[0]); event.currentTarget.value = ""; }} /></label></div></div><p className="save-note">Прогресс хранится в этом браузере. Экспортируй копию, чтобы перенести его на другое устройство.</p>
+            <div className="profile-hero"><div className="profile-avatar">{yandexUser?.avatarUrl ? <img src={yandexUser.avatarUrl} alt="" /> : yandexUser ? yandexUser.displayName.slice(0, 1).toUpperCase() : "BD"}</div><div className="profile-user"><span className="eyebrow">{yandexUser ? "YANDEX ID / " + yandexUser.id : "ГОСТЕВОЙ ПРОФИЛЬ"}</span><h2>{yandexUser?.displayName ?? "Drop Hunter"}</h2><p>{yandexUser ? "Аккаунт Яндекса подключён" : "Гостевой режим · прогресс в этом браузере"}</p></div><div className="profile-rank"><Crown size={17} /><span>ROOKIE</span><small>УРОВЕНЬ 01</small></div><div className="profile-save-tools">{yandexUser ? <button className="save-tool" onClick={() => { window.location.href = "/api/auth/logout"; }}>ВЫЙТИ</button> : <button className="save-tool yandex-login" onClick={() => { window.location.href = "/api/auth/yandex"; }}>Войти через Яндекс</button>}<button className="save-tool" onClick={exportSave}><Download size={14} /> ЭКСПОРТ</button><label className="save-tool"><Upload size={14} /> ИМПОРТ<input type="file" accept="application/json,.json" onChange={(event) => { void importSave(event.target.files?.[0]); event.currentTarget.value = ""; }} /></label></div></div><p className="save-note">{yandexUser ? "Профиль привязан к Яндекс ID. Пока сохранение хранится в этом браузере; облачная синхронизация между устройствами будет подключена следующим этапом." : "Гостевой прогресс хранится в этом браузере. Войди через Яндекс, чтобы привязать игру к своему аккаунту; пока сохранение остаётся локальным."}</p>
             <div className="stats-grid"><Stat icon={<Wallet />} label="Баланс" value={fmt(balance)} suffix="COINS" /><Stat icon={<Package />} label="Предметов" value={String(inventory.length)} /><Stat icon={<Trophy />} label="Стоимость коллекции" value={fmt(ownedValue)} suffix="COINS" /><Stat icon={<Activity />} label="Попаданий в фарме" value={fmt(farmHits)} /></div>
             <div className="profile-columns"><div className="profile-box"><div className="panel-title"><span>МОЙ ИНВЕНТАРЬ</span><b>{inventory.length} ITEMS</b></div>{inventory.length ? <div className="inventory-grid">{inventory.map((item) => <div key={item.uid} className="inventory-item"><SkinArtwork skin={item} /><span>{item.name}</span><small>{rarityName[item.rarity]}</small><b>◈ {fmt(item.value)}</b><button className="inventory-sell" onClick={() => sellSkin(item.uid)}>ПРОДАТЬ · +{fmt(Math.floor(item.value * 0.7))}</button></div>)}</div> : <EmptyState text="Здесь появятся твои первые дропы" />}</div><div className="profile-box history-box"><div className="panel-title"><span>ИСТОРИЯ</span><History size={15} /></div>{history.length ? history.slice(0, 9).map((entry) => <div className="history-row" key={entry.id}><span className={"history-icon " + entry.tone}><Activity size={14} /></span><div><b>{entry.label}</b><small>{entry.detail}</small></div><time>{new Date(entry.time).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}</time></div>) : <EmptyState text="История пока пуста" />}</div></div>
           </section>}

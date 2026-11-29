@@ -11,7 +11,7 @@ import {
 import { CASES, RARITY_COLORS, SKINS, type Skin } from "@/lib/catalog";
 
 type Section = "cases" | "upgrade" | "contracts" | "farm" | "leaderboard" | "profile";
-type LeaderboardEntry = { userId: string; displayName: string; avatarUrl: string | null; balance: number; updatedAt: string };
+type LeaderboardEntry = { isCurrentUser: boolean; displayName: string; avatarUrl: string | null; balance: number; updatedAt: string };
 type OwnedSkin = Skin & { uid: string; obtainedAt: number };
 type LogEntry = { id: string; label: string; detail: string; time: number; tone: string };
 type YandexUser = { id: string; login: string; displayName: string; avatarUrl: string | null };
@@ -453,7 +453,7 @@ export default function HomePage() {
             <PageTitle eyebrow="BOUNCE DROP COMMUNITY" title="Топ игроков" text="Рейтинг игроков по количеству виртуальных коинов на балансе." />
             <div className="leaderboard-panel">
               <div className="leaderboard-head"><span>МЕСТО</span><span>ИГРОК</span><span>БАЛАНС</span></div>
-              {leaderboard.length ? leaderboard.map((entry, index) => <div className={yandexUser?.id === entry.userId ? "leaderboard-row current-player" : "leaderboard-row"} key={entry.userId}>
+              {leaderboard.length ? leaderboard.map((entry, index) => <div className={entry.isCurrentUser ? "leaderboard-row current-player" : "leaderboard-row"} key={entry.displayName + "-" + index}>
                 <div className={"leaderboard-place place-" + (index + 1)}>{index === 0 ? <Crown size={17} /> : String(index + 1).padStart(2, "0")}</div>
                 <div className="leaderboard-player">{entry.avatarUrl ? <img src={entry.avatarUrl} alt="" /> : <span className="leaderboard-avatar-fallback">{entry.displayName.slice(0, 1).toUpperCase()}</span>}<div><b>{entry.displayName}</b><small>{yandexUser?.id === entry.userId ? "ЭТО ТЫ" : "BOUNCE DROP PLAYER"}</small></div></div>
                 <div className="leaderboard-balance">◈ {fmt(entry.balance)}</div>

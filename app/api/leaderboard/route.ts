@@ -1,14 +1,15 @@
 import { NextResponse } from "next/server";
-import { databaseRequest } from "@/lib/game-database";
+import { databaseRequest, getSignedInUser } from "@/lib/game-database";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-export async function GET() {
+export async function GET(request: Request) {
+  const currentUser = getSignedInUser(request);
   try {
     const rows = await databaseRequest("game_saves?select=user_id,display_name,avatar_url,balance,updated_at&order=balance.desc,updated_at.asc&limit=50");
     const items = (Array.isArray(rows) ? rows : []).map((row: any) => ({
-      userId: row.user_id,
+      isCurrentUser: currentUser?.id === row.user_id,
       displayName: row.display_name || "Игрок",
       avatarUrl: row.avatar_url || null,
       balance: row.balance,

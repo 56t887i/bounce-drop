@@ -57,7 +57,8 @@ export const SKINS: Skin[] = [
   { id: "bayonet-tiger-tooth", name: "★ Bayonet | Tiger Tooth", rarity: "Rare Special", value: 32000 },
   { id: "gloves-fade", name: "★ Specialist Gloves | Fade", rarity: "Rare Special", value: 45000 },
   { id: "sport-gloves-vice", name: "★ Sport Gloves | Vice", rarity: "Rare Special", value: 180000 },
-  { id: "glock-gamma-doppler", name: "Glock-18 | Gamma Doppler", rarity: "Rare Special", value: 30000 }
+  { id: "glock-gamma-doppler", name: "Glock-18 | Gamma Doppler", rarity: "Rare Special", value: 30000 },
+  { id: "karambit-fade", name: "★ Karambit | Fade", rarity: "Rare Special", value: 110000 }
 ];
 
 const skinIds = SKINS.map((skin) => skin.id);

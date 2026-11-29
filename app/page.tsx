@@ -37,6 +37,7 @@ export default function HomePage() {
   const [catalog, setCatalog] = useState<Skin[]>(SKINS);
   const [selectedCase, setSelectedCase] = useState<string>("starter");
   const [opening, setOpening] = useState(false);
+  const [rouletteItems, setRouletteItems] = useState<Skin[]>([]);
   const [lastDrop, setLastDrop] = useState<Skin | null>(null);
   const [upgradeInput, setUpgradeInput] = useState<string | null>(null);
   const [upgradeTarget, setUpgradeTarget] = useState<Skin | null>(null);
@@ -105,7 +106,9 @@ export default function HomePage() {
       });
       if (!response.ok) throw new Error("Не удалось открыть кейс");
       const data = await response.json();
-      await new Promise((resolve) => window.setTimeout(resolve, 1900));
+      const fillers = Array.from({ length: 16 }, () => catalog[Math.floor(Math.random() * catalog.length)]);
+      setRouletteItems([...fillers, data.drop, ...Array.from({ length: 5 }, () => catalog[Math.floor(Math.random() * catalog.length)])]);
+      await new Promise((resolve) => window.setTimeout(resolve, 2450));
       awardSkin(data.drop, "Открытие кейса");
     } catch {
       setBalance((v) => v + activeCase.price);
@@ -254,7 +257,7 @@ export default function HomePage() {
               <div className={opening ? "drop-stage is-opening" : "drop-stage"}>
                 <div className="drop-stage-grid" />
                 <AnimatePresence mode="wait">
-                  {opening ? <motion.div key="rolling" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: .85 }} className="rolling-case"><div className="rolling-ring" /><div className="rolling-box">BD</div><span>ОТКРЫВАЕМ КЕЙС...</span></motion.div>
+                  {opening ? <motion.div key="rolling" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: .96 }} className="roulette-wrap"><div className="roulette-pointer" /><div className="roulette-viewport"><motion.div className="roulette-track" initial={{ x: 0 }} animate={{ x: -(16 * 124 + 58) }} transition={{ duration: 2.35, ease: [0.08, 0.72, 0.12, 1] }}>{rouletteItems.map((skin, index) => <div className="roulette-card" key={`${skin.id}-${index}`} style={{ "--rarity": RARITY_COLORS[skin.rarity] } as React.CSSProperties}><SkinArtwork skin={skin} /><span>{skin.name}</span></div>)}</motion.div></div><div className="roulette-caption"><span className="live-dot" /> РУЛЕТКА ОСТАНАВЛИВАЕТСЯ...</div></motion.div>
                   : lastDrop ? <motion.div key="result" initial={{ opacity: 0, scale: .7, rotate: -8 }} animate={{ opacity: 1, scale: 1, rotate: 0 }} className="drop-result" style={{ "--rarity": RARITY_COLORS[lastDrop.rarity] } as React.CSSProperties}>
                     <div className="result-glow" /><div className="result-label">ТВОЙ ДРОП <Sparkles size={14} /></div>
                     <SkinArtwork skin={lastDrop} large />

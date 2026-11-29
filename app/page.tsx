@@ -420,7 +420,7 @@ export default function HomePage() {
                     <SkinArtwork skin={lastDrop} large />
                     <strong>{lastDrop.name}</strong><span>{rarityName[lastDrop.rarity]}</span><b>◈ {fmt(lastDrop.value)} COINS</b>
                   </motion.div>
-                  : <div className="stage-idle"><div className="stage-cross">✳</div><span>ТВОЙ ДРОП ЖДЁТ ТЕБЯ</span><small>Выбери кейс и нажми «Открыть»</small></div>}
+                  : <div className="stage-idle case-idle-preview"><div className="case-preview-orbit"><div className="case-preview-ring" /><div className="case-preview-core"><div className="case-box"><div className="case-box-lid" /><div className="case-box-face"><b>BD</b><small>{activeCase.name}</small></div><div className="case-box-side" /></div></div></div><span>ТВОЙ ДРОП ЖДЁТ ТЕБЯ</span><small>Выбери количество и нажми «Открыть»</small></div>}
                 </AnimatePresence>
               </div>
               <div className="case-contents">

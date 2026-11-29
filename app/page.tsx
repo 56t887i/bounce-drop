@@ -455,7 +455,7 @@ export default function HomePage() {
               <div className="leaderboard-head"><span>МЕСТО</span><span>ИГРОК</span><span>БАЛАНС</span></div>
               {leaderboard.length ? leaderboard.map((entry, index) => <div className={entry.isCurrentUser ? "leaderboard-row current-player" : "leaderboard-row"} key={entry.displayName + "-" + index}>
                 <div className={"leaderboard-place place-" + (index + 1)}>{index === 0 ? <Crown size={17} /> : String(index + 1).padStart(2, "0")}</div>
-                <div className="leaderboard-player">{entry.avatarUrl ? <img src={entry.avatarUrl} alt="" /> : <span className="leaderboard-avatar-fallback">{entry.displayName.slice(0, 1).toUpperCase()}</span>}<div><b>{entry.displayName}</b><small>{yandexUser?.id === entry.userId ? "ЭТО ТЫ" : "BOUNCE DROP PLAYER"}</small></div></div>
+                <div className="leaderboard-player">{entry.avatarUrl ? <img src={entry.avatarUrl} alt="" /> : <span className="leaderboard-avatar-fallback">{entry.displayName.slice(0, 1).toUpperCase()}</span>}<div><b>{entry.displayName}</b><small>{entry.isCurrentUser ? "ЭТО ТЫ" : "BOUNCE DROP PLAYER"}</small></div></div>
                 <div className="leaderboard-balance">◈ {fmt(entry.balance)}</div>
               </div>) : <div className="leaderboard-empty"><Trophy size={28} /><b>{leaderboardMessage}</b></div>}
               <div className="leaderboard-foot">В РЕЙТИНГ ПОПАДАЮТ ТОЛЬКО АВТОРИЗОВАННЫЕ ИГРОКИ · ОБНОВЛЕНИЕ ПОСЛЕ СОХРАНЕНИЯ</div>

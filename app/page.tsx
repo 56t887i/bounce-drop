@@ -409,7 +409,7 @@ export default function HomePage() {
               <button className="case-back-btn" onClick={() => { setCaseDetailOpen(false); setLastDrop(null); }}><ChevronRight size={15} /> ВСЕ КЕЙСЫ</button>
               <div><span className="eyebrow">СЕРИЙНЫЙ КЕЙС</span><h2>«{activeCase.name}»</h2><p>{activeCase.subtitle} · {activeCase.drops.length} ПРЕДМЕТОВ ВНУТРИ</p></div>
             </div>}
-            <div className="opening-panel">
+            {caseDetailOpen && <div className="opening-panel">
               <div className="opening-title"><div><span className="eyebrow">ГОТОВ К ОТКРЫТИЮ</span><h2>{activeCase.name}</h2></div><div className="opening-price"><span>◈</span>{fmt(activeCase.price)} <small>COINS</small></div></div>
               <div className={opening ? "drop-stage is-opening" : "drop-stage"}>
                 <div className="drop-stage-grid" />
@@ -428,7 +428,7 @@ export default function HomePage() {
                 <div className="case-contents-grid">{activeCase.drops.map((id) => { const skin = catalog.find((item) => item.id === id) ?? SKINS.find((item) => item.id === id)!; return <div className="case-content-item" key={id} style={{ "--rarity": RARITY_COLORS[skin.rarity] } as React.CSSProperties}><SkinArtwork skin={skin} /><span>{skin.name}</span><b>◈ {fmt(skin.value)}</b></div>; })}</div>
               </div>
               <div className="opening-actions"><div className="opening-hint"><Shield size={14} /> Результат выбирается сервером</div><button className="primary-btn open-btn" disabled={opening || balance < activeCase.price} onClick={openCase}>{opening ? <><RotateCw className="spin" size={16} /> Открываем...</> : <>Открыть кейс <ChevronRight size={16} /></>}</button></div>
-            </div>
+            </div>}
           </section>}
 
           {section === "upgrade" && <section className="view-section">

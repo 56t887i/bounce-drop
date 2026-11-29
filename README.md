@@ -38,3 +38,16 @@ The app supports Yandex ID OAuth sign-in. Configure these server-only environmen
 - `AUTH_SECRET` — long random secret used to sign the application session cookie
 
 Request only the Yandex ID profile and avatar scopes. The app identifies accounts by Yandex stable user ID. Until a database is configured, game progress remains browser-local and is separated by Yandex account on that browser; it is not yet synced across devices.
+
+
+## Cloud saves and balance leaderboard
+
+Cloud progress and the public top-50 balance leaderboard use Supabase.
+
+1. Create a Supabase project.
+2. Run the SQL in `supabase/schema.sql` in the Supabase SQL Editor.
+3. Add `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to the deployment environment. Keep the service-role key server-only.
+4. Redeploy the app. Signed-in Yandex ID players will load and sync their balance, inventory, history, and farm progress. Guest saves remain in the current browser.
+5. The **Топ игроков** page lists the 50 highest saved virtual balances.
+
+The current game actions still update the browser state and then sync a validated snapshot to the server. This is cloud persistence, not yet a tamper-proof economy: before a competitive public launch, case opening, selling, upgrades, contracts, and balance changes should become atomic server-side transactions. The leaderboard reflects saved balances from signed-in accounts only.

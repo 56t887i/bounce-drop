@@ -10,7 +10,8 @@ import {
 } from "lucide-react";
 import { CASES, RARITY_COLORS, SKINS, type Skin } from "@/lib/catalog";
 
-type Section = "cases" | "upgrade" | "contracts" | "farm" | "profile";
+type Section = "cases" | "upgrade" | "contracts" | "farm" | "leaderboard" | "profile";
+type LeaderboardEntry = { userId: string; displayName: string; avatarUrl: string | null; balance: number; updatedAt: string };
 type OwnedSkin = Skin & { uid: string; obtainedAt: number };
 type LogEntry = { id: string; label: string; detail: string; time: number; tone: string };
 type YandexUser = { id: string; login: string; displayName: string; avatarUrl: string | null };
@@ -20,6 +21,7 @@ const nav = [
   { id: "upgrade" as const, label: "Апгрейд", icon: ArrowDownUp },
   { id: "contracts" as const, label: "Контракты", icon: ArrowLeftRight },
   { id: "farm" as const, label: "Фармилка", icon: Pickaxe },
+  { id: "leaderboard" as const, label: "Топ игроков", icon: Trophy },
   { id: "profile" as const, label: "Профиль", icon: UserRound }
 ];
 
@@ -53,6 +55,8 @@ export default function HomePage() {
   const [yandexUser, setYandexUser] = useState<YandexUser | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [saveKey, setSaveKey] = useState("bounce-drop-save-v1:guest");
+  const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
+  const [leaderboardMessage, setLeaderboardMessage] = useState("Загружаем рейтинг...");
 
   useEffect(() => {
     let active = true;
@@ -65,7 +69,26 @@ export default function HomePage() {
         setYandexUser(user);
         const key = user ? "bounce-drop-save-v1:yandex:" + user.id : "bounce-drop-save-v1:guest";
         setSaveKey(key);
-        const saved = localStorage.getItem(key) ?? (!user ? localStorage.getItem("bounce-drop-save-v1") : null);
+        let restoredFromCloud = false;
+        if (user) {
+          try {
+            const cloudResponse = await fetch("/api/game/save", { cache: "no-store" });
+            if (cloudResponse.ok) {
+              const cloudData = await cloudResponse.json();
+              if (cloudData.save) {
+                const state = cloudData.save;
+                setBalance(typeof state.balance === "number" ? state.balance : 5000);
+                setInventory(Array.isArray(state.inventory) ? state.inventory : []);
+                setHistory(Array.isArray(state.history) ? state.history : []);
+                setFarmHits(typeof state.farmHits === "number" ? state.farmHits : 0);
+                setFarmBonus(Boolean(state.farmBonus));
+                localStorage.setItem(key, JSON.stringify({ version: 1, ...state }));
+                restoredFromCloud = true;
+              }
+            }
+          } catch { /* use the browser backup if cloud storage is not configured yet */ }
+        }
+        const saved = restoredFromCloud ? null : (localStorage.getItem(key) ?? (!user ? localStorage.getItem("bounce-drop-save-v1") : null));
         if (saved) {
           const state = JSON.parse(saved);
           setBalance(typeof state.balance === "number" ? state.balance : 5000);
@@ -86,12 +109,38 @@ export default function HomePage() {
 
   useEffect(() => {
     if (!authReady) return;
+    const save = { version: 1, balance, inventory, history, farmHits, farmBonus };
     try {
-      localStorage.setItem(saveKey, JSON.stringify({ version: 1, balance, inventory, history, farmHits, farmBonus }));
+      localStorage.setItem(saveKey, JSON.stringify(save));
     } catch {
       // The game remains playable if browser storage is full or unavailable.
     }
-  }, [authReady, saveKey, balance, inventory, history, farmHits, farmBonus]);
+    if (!yandexUser) return;
+    const timer = window.setTimeout(() => {
+      fetch("/api/game/save", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(save)
+      }).catch(() => undefined);
+    }, 650);
+    return () => window.clearTimeout(timer);
+  }, [authReady, saveKey, yandexUser, balance, inventory, history, farmHits, farmBonus]);
+
+  useEffect(() => {
+    if (section !== "leaderboard") return;
+    let active = true;
+    setLeaderboardMessage("Загружаем рейтинг...");
+    fetch("/api/leaderboard", { cache: "no-store" })
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Рейтинг пока недоступен");
+        if (!active) return;
+        setLeaderboard(Array.isArray(data.items) ? data.items : []);
+        setLeaderboardMessage(data.items?.length ? "" : "Пока нет игроков с сохранённым рейтингом. Войди через Яндекс и начни собирать коины.");
+      })
+      .catch((error) => { if (active) setLeaderboardMessage(error.message || "Не удалось загрузить рейтинг."); });
+    return () => { active = false; };
+  }, [section]);
 
   useEffect(() => {
     if (!toast) return;
@@ -400,9 +449,23 @@ export default function HomePage() {
             </div>
           </section>}
 
+          {section === "leaderboard" && <section className="view-section">
+            <PageTitle eyebrow="BOUNCE DROP COMMUNITY" title="Топ игроков" text="Рейтинг игроков по количеству виртуальных коинов на балансе." />
+            <div className="leaderboard-panel">
+              <div className="leaderboard-head"><span>МЕСТО</span><span>ИГРОК</span><span>БАЛАНС</span></div>
+              {leaderboard.length ? leaderboard.map((entry, index) => <div className={yandexUser?.id === entry.userId ? "leaderboard-row current-player" : "leaderboard-row"} key={entry.userId}>
+                <div className={"leaderboard-place place-" + (index + 1)}>{index === 0 ? <Crown size={17} /> : String(index + 1).padStart(2, "0")}</div>
+                <div className="leaderboard-player">{entry.avatarUrl ? <img src={entry.avatarUrl} alt="" /> : <span className="leaderboard-avatar-fallback">{entry.displayName.slice(0, 1).toUpperCase()}</span>}<div><b>{entry.displayName}</b><small>{yandexUser?.id === entry.userId ? "ЭТО ТЫ" : "BOUNCE DROP PLAYER"}</small></div></div>
+                <div className="leaderboard-balance">◈ {fmt(entry.balance)}</div>
+              </div>) : <div className="leaderboard-empty"><Trophy size={28} /><b>{leaderboardMessage}</b></div>}
+              <div className="leaderboard-foot">В РЕЙТИНГ ПОПАДАЮТ ТОЛЬКО АВТОРИЗОВАННЫЕ ИГРОКИ · ОБНОВЛЕНИЕ ПОСЛЕ СОХРАНЕНИЯ</div>
+            </div>
+            {!yandexUser && <div className="leaderboard-login-note"><span>Хочешь попасть в таблицу?</span><button className="save-tool yandex-login" onClick={() => { window.location.href = "/api/auth/yandex"; }}>Войти через Яндекс</button></div>}
+          </section>}
+
           {section === "profile" && <section className="view-section">
             <PageTitle eyebrow="ТВОЯ КОЛЛЕКЦИЯ" title="Профиль" text="Статистика, предметы и последние действия." />
-            <div className="profile-hero"><div className="profile-avatar">{yandexUser?.avatarUrl ? <img src={yandexUser.avatarUrl} alt="" /> : yandexUser ? yandexUser.displayName.slice(0, 1).toUpperCase() : "BD"}</div><div className="profile-user"><span className="eyebrow">{yandexUser ? "YANDEX ID / " + yandexUser.id : "ГОСТЕВОЙ ПРОФИЛЬ"}</span><h2>{yandexUser?.displayName ?? "Drop Hunter"}</h2><p>{yandexUser ? "Аккаунт Яндекса подключён" : "Гостевой режим · прогресс в этом браузере"}</p></div><div className="profile-rank"><Crown size={17} /><span>ROOKIE</span><small>УРОВЕНЬ 01</small></div><div className="profile-save-tools">{yandexUser ? <button className="save-tool" onClick={() => { window.location.href = "/api/auth/logout"; }}>ВЫЙТИ</button> : <button className="save-tool yandex-login" onClick={() => { window.location.href = "/api/auth/yandex"; }}>Войти через Яндекс</button>}<button className="save-tool" onClick={exportSave}><Download size={14} /> ЭКСПОРТ</button><label className="save-tool"><Upload size={14} /> ИМПОРТ<input type="file" accept="application/json,.json" onChange={(event) => { void importSave(event.target.files?.[0]); event.currentTarget.value = ""; }} /></label></div></div><p className="save-note">{yandexUser ? "Профиль привязан к Яндекс ID. Пока сохранение хранится в этом браузере; облачная синхронизация между устройствами будет подключена следующим этапом." : "Гостевой прогресс хранится в этом браузере. Войди через Яндекс, чтобы привязать игру к своему аккаунту; пока сохранение остаётся локальным."}</p>
+            <div className="profile-hero"><div className="profile-avatar">{yandexUser?.avatarUrl ? <img src={yandexUser.avatarUrl} alt="" /> : yandexUser ? yandexUser.displayName.slice(0, 1).toUpperCase() : "BD"}</div><div className="profile-user"><span className="eyebrow">{yandexUser ? "YANDEX ID / " + yandexUser.id : "ГОСТЕВОЙ ПРОФИЛЬ"}</span><h2>{yandexUser?.displayName ?? "Drop Hunter"}</h2><p>{yandexUser ? "Аккаунт Яндекса подключён" : "Гостевой режим · прогресс в этом браузере"}</p></div><div className="profile-rank"><Crown size={17} /><span>ROOKIE</span><small>УРОВЕНЬ 01</small></div><div className="profile-save-tools">{yandexUser ? <button className="save-tool" onClick={() => { window.location.href = "/api/auth/logout"; }}>ВЫЙТИ</button> : <button className="save-tool yandex-login" onClick={() => { window.location.href = "/api/auth/yandex"; }}>Войти через Яндекс</button>}<button className="save-tool" onClick={exportSave}><Download size={14} /> ЭКСПОРТ</button><label className="save-tool"><Upload size={14} /> ИМПОРТ<input type="file" accept="application/json,.json" onChange={(event) => { void importSave(event.target.files?.[0]); event.currentTarget.value = ""; }} /></label></div></div><p className="save-note">{yandexUser ? "Профиль привязан к Яндекс ID. Сохранение синхронизируется через серверную базу после её настройки." : "Гостевой прогресс хранится в этом браузере. Войди через Яндекс, чтобы включить облачное сохранение и попасть в таблицу лидеров."}</p>
             <div className="stats-grid"><Stat icon={<Wallet />} label="Баланс" value={fmt(balance)} suffix="COINS" /><Stat icon={<Package />} label="Предметов" value={String(inventory.length)} /><Stat icon={<Trophy />} label="Стоимость коллекции" value={fmt(ownedValue)} suffix="COINS" /><Stat icon={<Activity />} label="Попаданий в фарме" value={fmt(farmHits)} /></div>
             <div className="profile-columns"><div className="profile-box"><div className="panel-title"><span>МОЙ ИНВЕНТАРЬ</span><b>{inventory.length} ITEMS</b></div>{inventory.length ? <div className="inventory-grid">{inventory.map((item) => <div key={item.uid} className="inventory-item"><SkinArtwork skin={item} /><span>{item.name}</span><small>{rarityName[item.rarity]}</small><b>◈ {fmt(item.value)}</b><button className="inventory-sell" onClick={() => sellSkin(item.uid)}>ПРОДАТЬ · +{fmt(Math.floor(item.value * 0.7))}</button></div>)}</div> : <EmptyState text="Здесь появятся твои первые дропы" />}</div><div className="profile-box history-box"><div className="panel-title"><span>ИСТОРИЯ</span><History size={15} /></div>{history.length ? history.slice(0, 9).map((entry) => <div className="history-row" key={entry.id}><span className={"history-icon " + entry.tone}><Activity size={14} /></span><div><b>{entry.label}</b><small>{entry.detail}</small></div><time>{new Date(entry.time).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}</time></div>) : <EmptyState text="История пока пуста" />}</div></div>
           </section>}

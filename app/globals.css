@@ -77,4 +77,4 @@ button:disabled{opacity:.42;cursor:not-allowed}
 .roulette-pointer:before{top:-1px;border-top:9px solid var(--mint)}
 .roulette-pointer:after{bottom:-1px;border-bottom:9px solid var(--mint)}
 .roulette-caption{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:8px;color:#91a08f;font:8px 'DM Mono',monospace;letter-spacing:1.4px}
-@media(max-width:520px){.roulette-viewport{height:128px}.roulette-card{height:118px;width:104px;min-width:104px}.roulette-card .skin-art{height:65px}.roulette-track{gap:7px}}
+@media(max-width:520px){.roulette-viewport{height:128px}.roulette-card{height:118px}.roulette-card .skin-art{height:65px}}

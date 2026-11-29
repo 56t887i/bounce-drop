@@ -441,7 +441,7 @@ export default function HomePage() {
                   <div className="magic-case-results-head"><strong>{caseCategory}</strong><span>{visibleCases.length} КЕЙСА</span></div>
                   <div className="case-grid">
                     {visibleCases.map((item, index) => <motion.button whileHover={{ y: -5 }} whileTap={{ scale: .985 }} key={item.id} onClick={() => { setSelectedCase(item.id); setLastDrop(null); setCaseDetailOpen(true); }} className={selectedCase === item.id ? "case-card selected " + item.accent : "case-card " + item.accent}>
-                      <div className="case-card-top"><span>CASE / {String(index + 1).padStart(2,"0")}</span><span className="case-status">AVAILABLE</span></div>
+                      <div className="case-card-top"><span>CASE / {String(index + 1).padStart(2,"0")}</span><span className={balance >= item.price ? "case-status" : "case-status case-status-low"}>{balance >= item.price ? "AVAILABLE" : "NEED COINS"}</span></div>
                       <div className="case-visual case-visual-art"><div className="case-aura" />{[0,1,2].map((offset) => { const skin = catalog.find((entry) => entry.id === item.drops[offset]) ?? SKINS.find((entry) => entry.id === item.drops[offset])!; return <div className={"case-weapon case-weapon-" + offset} key={skin.id}><SkinArtwork skin={skin} large /></div>; })}<span className="case-art-tag">BOUNCE / DROP</span></div>
                       <div className="case-card-info"><div><h3>{item.name}</h3><p>{item.subtitle}</p></div><div className="case-price"><span>◈</span>{fmt(item.price)}</div></div>
                       <div className="case-card-bottom"><span>СОДЕРЖИМОЕ КЕЙСА</span><ChevronRight size={15} /></div>
@@ -550,12 +550,12 @@ export default function HomePage() {
               </div>
               <div className="upgrade-catalog-panel">
                 <div className="upgrade-catalog-head"><div><small>TARGET MARKET</small><h2><Crosshair size={18} /> Выберите предмет <b>{catalog.length}</b></h2></div><div className="upgrade-catalog-tools"><label><Search size={14} /><input value={upgradeSearch} onChange={(event) => setUpgradeSearch(event.target.value)} placeholder="Поиск скина..." /></label><select value={upgradeSort} onChange={(event) => setUpgradeSort(event.target.value as "asc" | "desc")} aria-label="Сортировка по цене"><option value="asc">Цена ↑</option><option value="desc">Цена ↓</option></select></div></div>
-                <div className="upgrade-item-grid target-grid">{upgradeTargetItems.map((item) => {
+                {upgradeTargetItems.length ? <div className="upgrade-item-grid target-grid">{upgradeTargetItems.map((item) => {
                   const active = upgradeTargetId === item.id;
                   return <button key={item.id} className={active ? "upgrade-item-card target-item selected" : "upgrade-item-card target-item"} onClick={() => setUpgradeTargetId(item.id)} style={{ "--item-rarity": RARITY_COLORS[item.rarity] } as React.CSSProperties}>
                     <span className="upgrade-item-price">◈ {fmt(item.value)}</span><SkinArtwork skin={item} /><strong>{item.name}</strong>{active && <i className="upgrade-item-check"><Check size={12} /></i>}
                   </button>;
-                })}</div>
+                })}</div> : <EmptyState text="Нет доступных целей. Выбери другие предметы или уменьши доплату." />}
               </div>
             </div>
           </section>}

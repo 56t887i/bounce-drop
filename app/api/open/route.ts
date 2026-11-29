@@ -2,7 +2,11 @@ import { randomInt } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { CASES, getSkin } from "@/lib/catalog";
 
-const weights = [42, 28, 17, 9, 3, 0.9, 0.1];
+const rarityOrder = ["Consumer", "Industrial", "Mil-Spec", "Restricted", "Classified", "Covert", "Rare Special"] as const;
+const rarityWeights: Record<(typeof rarityOrder)[number], number> = {
+  Consumer: 42, Industrial: 28, "Mil-Spec": 17, Restricted: 9,
+  Classified: 3, Covert: 0.9, "Rare Special": 0.1
+};
 
 function weightedPick<T>(items: T[], chances: number[]) {
   const total = chances.reduce((sum, value) => sum + value, 0);
@@ -26,10 +30,11 @@ export async function POST(request: NextRequest) {
   if (!selectedCase) return NextResponse.json({ error: "Кейс не найден" }, { status: 404 });
 
   const pool = selectedCase.drops.map((id) => getSkin(id));
-  const drop = weightedPick(pool, pool.map((skin) => {
-    const index = ["Consumer", "Industrial", "Mil-Spec", "Restricted", "Classified", "Covert", "Rare Special"].indexOf(skin.rarity);
-    return weights[index] ?? 1;
-  }));
+  const availableTiers = rarityOrder
+    .map((rarity) => ({ rarity, weight: rarityWeights[rarity], items: pool.filter((skin) => skin.rarity === rarity) }))
+    .filter((tier) => tier.items.length > 0);
+  const selectedTier = weightedPick(availableTiers, availableTiers.map((tier) => tier.weight));
+  const drop = selectedTier.items[randomInt(selectedTier.items.length)];
 
   return NextResponse.json({
     drop,

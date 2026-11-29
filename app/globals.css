@@ -119,3 +119,50 @@ button:disabled{opacity:.42;cursor:not-allowed}
 .leaderboard-empty svg{color:var(--mint)}
 .leaderboard-login-note{display:flex;align-items:center;gap:14px;margin-top:16px;color:#929d93;font-size:11px}
 @media(max-width:520px){.leaderboard-head,.leaderboard-row{grid-template-columns:42px minmax(0,1fr) 112px;gap:8px;padding:12px 10px}.leaderboard-balance{font-size:10px}.leaderboard-player img,.leaderboard-avatar-fallback{width:32px;height:32px}.leaderboard-player b{font-size:9px}.leaderboard-foot{font-size:6px;line-height:1.5;padding:11px}.leaderboard-place{font-size:12px}}
+
+
+/* Case detail window, extended roulette and upgrade motion */
+.case-detail-heading{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;margin:8px 0 18px;gap:12px}
+.case-detail-heading>div{text-align:center;grid-column:2}
+.case-detail-heading h2{font-size:23px;margin:4px 0;color:#e5ece5;letter-spacing:1px}
+.case-detail-heading p{font-size:9px;color:#77857b;margin:5px 0 0;letter-spacing:1px}
+.case-back-btn{justify-self:start;display:flex;align-items:center;gap:7px;border:1px solid var(--line);background:#121819;color:#aab7ac;border-radius:6px;padding:10px 13px;font:8px 'DM Mono',monospace;letter-spacing:1px;cursor:pointer}
+.case-back-btn svg{transform:rotate(180deg)}
+.case-detail-heading .eyebrow{color:#87968a}
+.case-detail-heading+.opening-panel{margin-top:0}
+.opening-panel{padding:24px;background:linear-gradient(145deg,rgba(20,28,30,.96),rgba(10,15,17,.98));box-shadow:0 20px 70px rgba(0,0,0,.2)}
+.drop-stage{height:310px;margin:22px 0;background:radial-gradient(ellipse at center,rgba(45,180,185,.13),transparent 55%),linear-gradient(135deg,#0b1318,#10191d 55%,#0b1115);border-color:rgba(95,174,184,.16)}
+.drop-stage.is-opening{border-color:rgba(100,220,220,.3);box-shadow:inset 0 0 55px rgba(40,190,195,.08),0 0 35px rgba(40,190,195,.06)}
+.roulette-wrap{gap:15px}
+.roulette-viewport{height:178px;mask-image:linear-gradient(90deg,transparent 0%,#000 7%,#000 93%,transparent 100%)}
+.roulette-viewport:before{background:linear-gradient(90deg,rgba(72,218,216,.08),transparent 28%,transparent 72%,rgba(72,218,216,.08))}
+.roulette-track{gap:8px}
+.roulette-card{width:116px;min-width:116px;height:162px;border-radius:9px;background:linear-gradient(160deg,color-mix(in srgb,var(--rarity) 16%,#172126),#0d1418 80%);box-shadow:inset 0 -3px 0 color-mix(in srgb,var(--rarity) 72%,transparent),0 7px 20px rgba(0,0,0,.2)}
+.roulette-card .skin-art{height:94px}
+.roulette-pointer{top:7px;bottom:7px;background:#67f1e8;box-shadow:0 0 16px #36d8d0,0 0 32px rgba(54,216,208,.35)}
+.roulette-caption{font-size:9px;color:#9bb4b2;letter-spacing:2px}
+.case-contents{margin-top:25px;border-top:1px solid var(--line);padding-top:20px}
+.case-contents-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;color:#d0dad2;font-size:12px;letter-spacing:1px}
+.case-contents-title small{font:8px 'DM Mono',monospace;color:#718078}
+.case-contents-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.case-content-item{min-width:0;padding:10px;border:1px solid color-mix(in srgb,var(--rarity) 30%,rgba(255,255,255,.05));border-radius:7px;background:linear-gradient(160deg,color-mix(in srgb,var(--rarity) 9%,#151c20),#101619 85%);box-shadow:inset 0 -2px 0 color-mix(in srgb,var(--rarity) 55%,transparent);display:flex;flex-direction:column;align-items:center;gap:5px}
+.case-content-item .skin-art{width:100%;height:72px}
+.case-content-item>span{font-size:9px;color:#c0cbc2;text-align:center;min-height:24px;line-height:1.3}
+.case-content-item>b{font:9px 'DM Mono',monospace;color:var(--rarity)}
+.upgrade-layout{grid-template-columns:minmax(0,1fr) minmax(190px,220px) minmax(0,1fr);gap:12px;align-items:stretch}
+.upgrade-select-panel{min-width:0;overflow:hidden}
+.upgrade-center{min-width:0;position:relative;overflow:hidden;gap:19px;background:radial-gradient(ellipse at center,rgba(91,210,177,.075),transparent 65%),rgba(16,21,22,.75)}
+.upgrade-wheel{transition:filter .25s,transform .25s}
+.upgrade-running .upgrade-wheel{animation:upgrade-pulse .75s ease-in-out infinite alternate;filter:drop-shadow(0 0 20px rgba(102,238,199,.35))}
+.upgrade-running .upgrade-wheel:after{content:"";position:absolute;inset:-9px;border-radius:50%;border:2px dashed rgba(102,238,199,.7);animation:upgrade-spin 1.8s linear infinite}
+.upgrade-running .wheel-inner svg{animation:upgrade-crosshair .8s ease-in-out infinite alternate}
+.upgrade-running .upgrade-arrow{animation:upgrade-arrow-pulse .45s ease-in-out infinite alternate;color:#8effdc}
+.upgrade-running .upgrade-btn{animation:upgrade-button-pulse .8s ease-in-out infinite alternate}
+@keyframes upgrade-pulse{from{transform:scale(.97);filter:drop-shadow(0 0 5px rgba(102,238,199,.15))}to{transform:scale(1.045);filter:drop-shadow(0 0 22px rgba(102,238,199,.45))}}
+@keyframes upgrade-spin{to{transform:rotate(360deg)}}
+@keyframes upgrade-crosshair{to{transform:rotate(90deg) scale(1.15)}}
+@keyframes upgrade-arrow-pulse{to{transform:translateY(5px);filter:drop-shadow(0 0 8px #8effdc)}}
+@keyframes upgrade-button-pulse{to{box-shadow:0 0 22px rgba(182,243,107,.32)}}
+@media(max-width:1150px){.upgrade-layout{grid-template-columns:minmax(0,1fr) minmax(170px,190px) minmax(0,1fr)}}
+@media(max-width:800px){.upgrade-layout{grid-template-columns:minmax(0,1fr)}.upgrade-center{order:0;display:flex;min-height:260px}.upgrade-center .upgrade-wheel{grid-row:auto}.upgrade-center .upgrade-arrow{display:block}.upgrade-btn{grid-column:auto;width:100%;max-width:320px}.case-contents-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.case-detail-heading{grid-template-columns:1fr;justify-items:center}.case-detail-heading>div{grid-column:1;grid-row:1}.case-back-btn{justify-self:start;grid-row:2}.drop-stage{height:260px}}
+@media(max-width:520px){.case-contents-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.case-contents-title{align-items:flex-start;gap:8px;flex-direction:column}.roulette-viewport{height:150px}.roulette-card{height:138px}.roulette-card .skin-art{height:78px}.opening-panel{padding:15px}.case-detail-heading h2{font-size:19px}}

@@ -39,6 +39,7 @@ export default function HomePage() {
   const [history, setHistory] = useState<LogEntry[]>([]);
   const [catalog, setCatalog] = useState<Skin[]>(SKINS);
   const [selectedCase, setSelectedCase] = useState<string>("starter");
+  const [caseDetailOpen, setCaseDetailOpen] = useState(false);
   const [opening, setOpening] = useState(false);
   const [rouletteItems, setRouletteItems] = useState<Skin[]>([]);
   const [lastDrop, setLastDrop] = useState<Skin | null>(null);
@@ -179,9 +180,9 @@ export default function HomePage() {
       });
       if (!response.ok) throw new Error("Не удалось открыть кейс");
       const data = await response.json();
-      const fillers = Array.from({ length: 16 }, () => catalog[Math.floor(Math.random() * catalog.length)]);
-      setRouletteItems([...fillers, data.drop, ...Array.from({ length: 5 }, () => catalog[Math.floor(Math.random() * catalog.length)])]);
-      await new Promise((resolve) => window.setTimeout(resolve, 2450));
+      const fillers = Array.from({ length: 28 }, () => catalog[Math.floor(Math.random() * catalog.length)]);
+      setRouletteItems([...fillers, data.drop, ...Array.from({ length: 8 }, () => catalog[Math.floor(Math.random() * catalog.length)])]);
+      await new Promise((resolve) => window.setTimeout(resolve, 7200));
       awardSkin(data.drop, "Открытие кейса");
     } catch {
       setBalance((v) => v + activeCase.price);
@@ -205,7 +206,7 @@ export default function HomePage() {
       });
       if (!response.ok) throw new Error("Upgrade failed");
       const data = await response.json();
-      await new Promise((resolve) => window.setTimeout(resolve, 1500));
+      await new Promise((resolve) => window.setTimeout(resolve, 3800));
       setInventory((prev) => prev.filter((item) => item.uid !== selectedSkin.uid));
       if (data.won) {
         awardSkin(data.drop, "Успешный апгрейд");
@@ -252,7 +253,7 @@ export default function HomePage() {
   function sellSkin(uid: string) {
     const item = inventory.find((entry) => entry.uid === uid);
     if (!item) return;
-    const payout = Math.max(1, Math.floor(item.value * 0.7));
+    const payout = Math.max(1, Math.floor(item.value));
     setInventory((prev) => prev.filter((entry) => entry.uid !== uid));
     setContractIds((prev) => prev.filter((id) => id !== uid));
     if (upgradeInput === uid) setUpgradeInput(null);
@@ -394,21 +395,26 @@ export default function HomePage() {
               </div>
               <div className="hero-index">01 <span>/</span> 04</div>
             </div>
-            <div className="section-heading" id="case-grid"><div><div className="eyebrow">КОЛЛЕКЦИЯ КЕЙСОВ</div><h2>Выбери свой дроп</h2></div><div className="section-meta"><span className="live-dot" /> 4 КЕЙСА ДОСТУПНО</div></div>
-            <div className="case-grid">
-              {CASES.map((item, index) => <motion.button whileHover={{ y: -7 }} whileTap={{ scale: .98 }} key={item.id} onClick={() => { setSelectedCase(item.id); setLastDrop(null); }} className={selectedCase === item.id ? "case-card selected " + item.accent : "case-card " + item.accent}>
-                <div className="case-card-top"><span>CASE / 0{index + 1}</span><span className="case-status">AVAILABLE</span></div>
-                <div className="case-visual"><div className="case-aura" /><div className="case-box"><div className="case-box-lid" /><div className="case-box-face"><b>BD</b><small>DROP SERIES</small></div><div className="case-box-side" /></div><div className="case-spark spark-a">✦</div><div className="case-spark spark-b">✧</div></div>
-                <div className="case-card-info"><div><h3>{item.name}</h3><p>{item.subtitle}</p></div><div className="case-price"><span>◈</span>{fmt(item.price)}</div></div>
-                <div className="case-card-bottom"><span>СОДЕРЖИМОЕ КЕЙСА</span><ChevronRight size={15} /></div>
-              </motion.button>)}
-            </div>
+            {!caseDetailOpen ? <>
+              <div className="section-heading" id="case-grid"><div><div className="eyebrow">КОЛЛЕКЦИЯ КЕЙСОВ</div><h2>Выбери свой дроп</h2></div><div className="section-meta"><span className="live-dot" /> 4 КЕЙСА ДОСТУПНО</div></div>
+              <div className="case-grid">
+                {CASES.map((item, index) => <motion.button whileHover={{ y: -7 }} whileTap={{ scale: .98 }} key={item.id} onClick={() => { setSelectedCase(item.id); setLastDrop(null); setCaseDetailOpen(true); }} className={selectedCase === item.id ? "case-card selected " + item.accent : "case-card " + item.accent}>
+                  <div className="case-card-top"><span>CASE / 0{index + 1}</span><span className="case-status">AVAILABLE</span></div>
+                  <div className="case-visual"><div className="case-aura" /><div className="case-box"><div className="case-box-lid" /><div className="case-box-face"><b>BD</b><small>DROP SERIES</small></div><div className="case-box-side" /></div><div className="case-spark spark-a">✦</div><div className="case-spark spark-b">✧</div></div>
+                  <div className="case-card-info"><div><h3>{item.name}</h3><p>{item.subtitle}</p></div><div className="case-price"><span>◈</span>{fmt(item.price)}</div></div>
+                  <div className="case-card-bottom"><span>СОДЕРЖИМОЕ КЕЙСА</span><ChevronRight size={15} /></div>
+                </motion.button>)}
+              </div>
+            </> : <div className="case-detail-heading">
+              <button className="case-back-btn" onClick={() => { setCaseDetailOpen(false); setLastDrop(null); }}><ChevronRight size={15} /> ВСЕ КЕЙСЫ</button>
+              <div><span className="eyebrow">СЕРИЙНЫЙ КЕЙС</span><h2>«{activeCase.name}»</h2><p>{activeCase.subtitle} · {activeCase.drops.length} ПРЕДМЕТОВ ВНУТРИ</p></div>
+            </div>}
             <div className="opening-panel">
               <div className="opening-title"><div><span className="eyebrow">ГОТОВ К ОТКРЫТИЮ</span><h2>{activeCase.name}</h2></div><div className="opening-price"><span>◈</span>{fmt(activeCase.price)} <small>COINS</small></div></div>
               <div className={opening ? "drop-stage is-opening" : "drop-stage"}>
                 <div className="drop-stage-grid" />
                 <AnimatePresence mode="wait">
-                  {opening ? <motion.div key="rolling" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: .96 }} className="roulette-wrap"><div className="roulette-pointer" /><div className="roulette-viewport"><motion.div className="roulette-track" initial={{ x: 0 }} animate={{ x: -(16 * 124 + 58) }} transition={{ duration: 2.35, ease: [0.08, 0.72, 0.12, 1] }}>{rouletteItems.map((skin, index) => <div className="roulette-card" key={`${skin.id}-${index}`} style={{ "--rarity": RARITY_COLORS[skin.rarity] } as React.CSSProperties}><SkinArtwork skin={skin} /><span>{skin.name}</span></div>)}</motion.div></div><div className="roulette-caption"><span className="live-dot" /> РУЛЕТКА ОСТАНАВЛИВАЕТСЯ...</div></motion.div>
+                  {opening ? <motion.div key="rolling" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: .96 }} className="roulette-wrap"><div className="roulette-pointer" /><div className="roulette-viewport"><motion.div className="roulette-track" initial={{ x: 0 }} animate={{ x: -(28 * 124 + 58) }} transition={{ duration: 7.2, ease: [0.04, 0.72, 0.08, 1] }}>{rouletteItems.map((skin, index) => <div className="roulette-card" key={`${skin.id}-${index}`} style={{ "--rarity": RARITY_COLORS[skin.rarity] } as React.CSSProperties}><SkinArtwork skin={skin} /><span>{skin.name}</span></div>)}</motion.div></div><div className="roulette-caption"><span className="live-dot" /> РУЛЕТКА ОСТАНАВЛИВАЕТСЯ...</div></motion.div>
                   : lastDrop ? <motion.div key="result" initial={{ opacity: 0, scale: .7, rotate: -8 }} animate={{ opacity: 1, scale: 1, rotate: 0 }} className="drop-result" style={{ "--rarity": RARITY_COLORS[lastDrop.rarity] } as React.CSSProperties}>
                     <div className="result-glow" /><div className="result-label">ТВОЙ ДРОП <Sparkles size={14} /></div>
                     <SkinArtwork skin={lastDrop} large />
@@ -416,6 +422,10 @@ export default function HomePage() {
                   </motion.div>
                   : <div className="stage-idle"><div className="stage-cross">✳</div><span>ТВОЙ ДРОП ЖДЁТ ТЕБЯ</span><small>Выбери кейс и нажми «Открыть»</small></div>}
                 </AnimatePresence>
+              </div>
+              <div className="case-contents">
+                <div className="case-contents-title"><span>СОДЕРЖИМОЕ КЕЙСА</span><small>{activeCase.drops.length} ПРЕДМЕТОВ · ВИРТУАЛЬНЫЕ ЦЕНЫ</small></div>
+                <div className="case-contents-grid">{activeCase.drops.map((id) => { const skin = catalog.find((item) => item.id === id) ?? SKINS.find((item) => item.id === id)!; return <div className="case-content-item" key={id} style={{ "--rarity": RARITY_COLORS[skin.rarity] } as React.CSSProperties}><SkinArtwork skin={skin} /><span>{skin.name}</span><b>◈ {fmt(skin.value)}</b></div>; })}</div>
               </div>
               <div className="opening-actions"><div className="opening-hint"><Shield size={14} /> Результат выбирается сервером</div><button className="primary-btn open-btn" disabled={opening || balance < activeCase.price} onClick={openCase}>{opening ? <><RotateCw className="spin" size={16} /> Открываем...</> : <>Открыть кейс <ChevronRight size={16} /></>}</button></div>
             </div>
@@ -428,7 +438,7 @@ export default function HomePage() {
                 <div className="panel-title"><span>01 / ТВОЙ ПРЕДМЕТ</span><b>{inventory.length} ПРЕДМЕТОВ</b></div>
                 <div className="skin-picker">{inventory.length ? inventory.map((item) => <button key={item.uid} className={upgradeInput === item.uid ? "skin-pick active" : "skin-pick"} onClick={() => setUpgradeInput(item.uid)}><SkinArtwork skin={item} /><span>{item.name}</span><b>◈ {fmt(item.value)}</b></button>) : <EmptyState text="Инвентарь пока пуст" />}</div>
               </div>
-              <div className="upgrade-center"><div className="upgrade-wheel" style={{ background: `conic-gradient(var(--mint) 0deg ${upgradeChance * 3.6}deg, rgba(255,255,255,.055) ${upgradeChance * 3.6}deg 360deg)` }}><div className="wheel-inner"><Crosshair size={30} /><span>{upgradeChance}%</span><small>ШАНС</small></div></div><ArrowDownUp size={23} className="upgrade-arrow" /><div className="upgrade-fee">КОМИССИЯ <b>◈ 100</b></div><button className="primary-btn upgrade-btn" disabled={!selectedSkin || !upgradeTarget || upgradeBusy} onClick={runUpgrade}>{upgradeBusy ? "ПРОВЕРКА..." : "ПРОКАЧАТЬ"}</button></div>
+              <div className={upgradeBusy ? "upgrade-center upgrade-running" : "upgrade-center"}><div className="upgrade-wheel" style={{ background: `conic-gradient(var(--mint) 0deg ${upgradeChance * 3.6}deg, rgba(255,255,255,.055) ${upgradeChance * 3.6}deg 360deg)` }}><div className="wheel-inner"><Crosshair size={30} /><span>{upgradeChance}%</span><small>ШАНС</small></div></div><ArrowDownUp size={23} className="upgrade-arrow" /><div className="upgrade-fee">КОМИССИЯ <b>◈ 100</b></div><button className="primary-btn upgrade-btn" disabled={!selectedSkin || !upgradeTarget || upgradeBusy} onClick={runUpgrade}>{upgradeBusy ? "ПРОВЕРКА..." : "ПРОКАЧАТЬ"}</button></div>
               <div className="upgrade-select-panel target-panel"><div className="panel-title"><span>02 / ЦЕЛЬ</span><b>ВЫБЕРИ ПРЕДМЕТ</b></div><div className="skin-picker">{catalog.filter((skin) => skin.value >= (selectedSkin?.value ?? 0) * 1.15).slice(0, 14).map((item) => <button key={item.id} className={upgradeTarget?.id === item.id ? "skin-pick active" : "skin-pick"} onClick={() => setUpgradeTarget(item)}><SkinArtwork skin={item} /><span>{item.name}</span><b>◈ {fmt(item.value)}</b></button>)}</div></div>
             </div>
           </section>}
@@ -467,7 +477,7 @@ export default function HomePage() {
             <PageTitle eyebrow="ТВОЯ КОЛЛЕКЦИЯ" title="Профиль" text="Статистика, предметы и последние действия." />
             <div className="profile-hero"><div className="profile-avatar">{yandexUser?.avatarUrl ? <img src={yandexUser.avatarUrl} alt="" /> : yandexUser ? yandexUser.displayName.slice(0, 1).toUpperCase() : "BD"}</div><div className="profile-user"><span className="eyebrow">{yandexUser ? "YANDEX ID / " + yandexUser.id : "ГОСТЕВОЙ ПРОФИЛЬ"}</span><h2>{yandexUser?.displayName ?? "Drop Hunter"}</h2><p>{yandexUser ? "Аккаунт Яндекса подключён" : "Гостевой режим · прогресс в этом браузере"}</p></div><div className="profile-rank"><Crown size={17} /><span>ROOKIE</span><small>УРОВЕНЬ 01</small></div><div className="profile-save-tools">{yandexUser ? <button className="save-tool" onClick={() => { window.location.href = "/api/auth/logout"; }}>ВЫЙТИ</button> : <button className="save-tool yandex-login" onClick={() => { window.location.href = "/api/auth/yandex"; }}>Войти через Яндекс</button>}<button className="save-tool" onClick={exportSave}><Download size={14} /> ЭКСПОРТ</button><label className="save-tool"><Upload size={14} /> ИМПОРТ<input type="file" accept="application/json,.json" onChange={(event) => { void importSave(event.target.files?.[0]); event.currentTarget.value = ""; }} /></label></div></div><p className="save-note">{yandexUser ? "Профиль привязан к Яндекс ID. Сохранение синхронизируется через серверную базу после её настройки." : "Гостевой прогресс хранится в этом браузере. Войди через Яндекс, чтобы включить облачное сохранение и попасть в таблицу лидеров."}</p>
             <div className="stats-grid"><Stat icon={<Wallet />} label="Баланс" value={fmt(balance)} suffix="COINS" /><Stat icon={<Package />} label="Предметов" value={String(inventory.length)} /><Stat icon={<Trophy />} label="Стоимость коллекции" value={fmt(ownedValue)} suffix="COINS" /><Stat icon={<Activity />} label="Попаданий в фарме" value={fmt(farmHits)} /></div>
-            <div className="profile-columns"><div className="profile-box"><div className="panel-title"><span>МОЙ ИНВЕНТАРЬ</span><b>{inventory.length} ITEMS</b></div>{inventory.length ? <div className="inventory-grid">{inventory.map((item) => <div key={item.uid} className="inventory-item"><SkinArtwork skin={item} /><span>{item.name}</span><small>{rarityName[item.rarity]}</small><b>◈ {fmt(item.value)}</b><button className="inventory-sell" onClick={() => sellSkin(item.uid)}>ПРОДАТЬ · +{fmt(Math.floor(item.value * 0.7))}</button></div>)}</div> : <EmptyState text="Здесь появятся твои первые дропы" />}</div><div className="profile-box history-box"><div className="panel-title"><span>ИСТОРИЯ</span><History size={15} /></div>{history.length ? history.slice(0, 9).map((entry) => <div className="history-row" key={entry.id}><span className={"history-icon " + entry.tone}><Activity size={14} /></span><div><b>{entry.label}</b><small>{entry.detail}</small></div><time>{new Date(entry.time).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}</time></div>) : <EmptyState text="История пока пуста" />}</div></div>
+            <div className="profile-columns"><div className="profile-box"><div className="panel-title"><span>МОЙ ИНВЕНТАРЬ</span><b>{inventory.length} ITEMS</b></div>{inventory.length ? <div className="inventory-grid">{inventory.map((item) => <div key={item.uid} className="inventory-item"><SkinArtwork skin={item} /><span>{item.name}</span><small>{rarityName[item.rarity]}</small><b>◈ {fmt(item.value)}</b><button className="inventory-sell" onClick={() => sellSkin(item.uid)}>ПРОДАТЬ · +{fmt(item.value)}</button></div>)}</div> : <EmptyState text="Здесь появятся твои первые дропы" />}</div><div className="profile-box history-box"><div className="panel-title"><span>ИСТОРИЯ</span><History size={15} /></div>{history.length ? history.slice(0, 9).map((entry) => <div className="history-row" key={entry.id}><span className={"history-icon " + entry.tone}><Activity size={14} /></span><div><b>{entry.label}</b><small>{entry.detail}</small></div><time>{new Date(entry.time).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}</time></div>) : <EmptyState text="История пока пуста" />}</div></div>
           </section>}
           <footer className="page-footer"><span>© 2026 BOUNCE DROP</span><span>НЕЗАВИСИМЫЙ ФАН-СИМУЛЯТОР · НЕ СВЯЗАН С VALVE</span><span>ВИРТУАЛЬНАЯ ЭКОНОМИКА</span></footer>
         </div>

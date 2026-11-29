@@ -393,6 +393,7 @@ export default function HomePage() {
   function changeSection(next: Section) {
     setSection(next);
     setMobileMenu(false);
+    setCaseDetailOpen(false);
     setLastDrop(null);
   }
 

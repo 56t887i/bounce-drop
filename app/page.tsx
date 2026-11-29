@@ -4,8 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Activity, ArrowDownUp, ArrowLeftRight, Box, Check, ChevronRight, CircleHelp,
-  Coins, Crosshair, Crown, Gift, History, Home, Menu, MousePointer2, Package,
-  Pickaxe, Plus, RotateCw, Shield, Sparkles, Target, Ticket, Trophy, UserRound,
+  Coins, Crosshair, Crown, Download, Gift, History, Home, Menu, MousePointer2, Package,
+  Pickaxe, Plus, RotateCw, Shield, Sparkles, Target, Ticket, Trophy, Upload, UserRound,
   Wallet, X, Zap
 } from "lucide-react";
 import { CASES, RARITY_COLORS, SKINS, type Skin } from "@/lib/catalog";
@@ -68,7 +68,11 @@ export default function HomePage() {
   }, []);
 
   useEffect(() => {
-    localStorage.setItem("bounce-drop-save-v1", JSON.stringify({ balance, inventory, history, farmHits, farmBonus }));
+    try {
+      localStorage.setItem("bounce-drop-save-v1", JSON.stringify({ version: 1, balance, inventory, history, farmHits, farmBonus }));
+    } catch {
+      // The game remains playable if browser storage is full or unavailable.
+    }
   }, [balance, inventory, history, farmHits, farmBonus]);
 
   useEffect(() => {
@@ -155,18 +159,20 @@ export default function HomePage() {
 
   async function runContract() {
     if (contractBusy || contractItems.length < 3) { if (contractItems.length < 3) setToast("Выбери минимум 3 предмета"); return; }
+    const submittedUids = contractItems.map((item) => item.uid);
+    const submittedItems = contractItems.slice();
     setContractBusy(true);
     try {
       const response = await fetch("/api/contract", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ itemIds: contractItems.map((item) => item.id) })
+        body: JSON.stringify({ itemIds: submittedItems.map((item) => item.id) })
       });
       if (!response.ok) throw new Error("Contract failed");
       const data = await response.json();
-      const ids = new Set(contractIds);
+      const ids = new Set(submittedUids);
       setInventory((prev) => prev.filter((item) => !ids.has(item.uid)));
-      setContractIds([]);
+      setContractIds((prev) => prev.filter((id) => !ids.has(id)));
       awardSkin(data.drop, "Контракт");
       setToast("Контракт собран!");
     } catch {
@@ -186,6 +192,67 @@ export default function HomePage() {
     setBalance((prev) => prev + payout);
     addLog("Продажа предмета", `${item.name} · +${fmt(payout)} коинов`);
     setToast(`Продано за ${fmt(payout)} коинов`);
+  }
+
+  function exportSave() {
+    const backup = {
+      app: "BOUNCE DROP",
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      balance,
+      inventory,
+      history,
+      farmHits,
+      farmBonus
+    };
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `bounce-drop-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+    setToast("Резервная копия сохранена");
+  }
+
+  async function importSave(file?: File) {
+    if (!file) return;
+    try {
+      const data = JSON.parse(await file.text());
+      if (!data || typeof data !== "object" || !Number.isFinite(data.balance) || data.balance < 0 || data.balance > 1_000_000_000) {
+        throw new Error("Invalid backup");
+      }
+      if (!Array.isArray(data.inventory) || data.inventory.length > 500 || !Array.isArray(data.history)) {
+        throw new Error("Invalid backup");
+      }
+      const restoredInventory: OwnedSkin[] = data.inventory.map((item: any) => {
+        const base = SKINS.find((skin) => skin.id === item?.id);
+        if (!base || typeof item.uid !== "string" || !Number.isFinite(item.obtainedAt)) throw new Error("Invalid item");
+        return { ...base, image: typeof item.image === "string" ? item.image : catalog.find((skin) => skin.id === base.id)?.image, uid: item.uid, obtainedAt: item.obtainedAt };
+      });
+      const restoredHistory: LogEntry[] = data.history.slice(0, 30).filter((entry: any) =>
+        entry && typeof entry.id === "string" && typeof entry.label === "string" &&
+        typeof entry.detail === "string" && Number.isFinite(entry.time)
+      ).map((entry: any) => ({
+        id: entry.id.slice(0, 100),
+        label: entry.label.slice(0, 100),
+        detail: entry.detail.slice(0, 180),
+        time: entry.time,
+        tone: ["mint", "violet", "red"].includes(entry.tone) ? entry.tone : "mint"
+      }));
+      setBalance(Math.floor(data.balance));
+      setInventory(restoredInventory);
+      setHistory(restoredHistory);
+      setFarmHits(Number.isFinite(data.farmHits) ? Math.max(0, Math.floor(data.farmHits)) : 0);
+      setFarmBonus(Boolean(data.farmBonus));
+      setContractIds([]);
+      setUpgradeInput(null);
+      setUpgradeTarget(null);
+      setLastDrop(null);
+      setToast("Резервная копия восстановлена");
+    } catch {
+      setToast("Не удалось прочитать копию. Выбери файл BOUNCE DROP.");
+    }
   }
 
   function hitTarget() {
@@ -317,7 +384,7 @@ export default function HomePage() {
 
           {section === "profile" && <section className="view-section">
             <PageTitle eyebrow="ТВОЯ КОЛЛЕКЦИЯ" title="Профиль" text="Статистика, предметы и последние действия." />
-            <div className="profile-hero"><div className="profile-avatar">BD</div><div className="profile-user"><span className="eyebrow">PLAYER / 000001</span><h2>Drop Hunter</h2><p>Участник BOUNCE DROP</p></div><div className="profile-rank"><Crown size={17} /><span>ROOKIE</span><small>УРОВЕНЬ 01</small></div></div>
+            <div className="profile-hero"><div className="profile-avatar">BD</div><div className="profile-user"><span className="eyebrow">PLAYER / 000001</span><h2>Drop Hunter</h2><p>Участник BOUNCE DROP</p></div><div className="profile-rank"><Crown size={17} /><span>ROOKIE</span><small>УРОВЕНЬ 01</small></div><div className="profile-save-tools"><button className="save-tool" onClick={exportSave}><Download size={14} /> ЭКСПОРТ</button><label className="save-tool"><Upload size={14} /> ИМПОРТ<input type="file" accept="application/json,.json" onChange={(event) => { void importSave(event.target.files?.[0]); event.currentTarget.value = ""; }} /></label></div></div><p className="save-note">Прогресс хранится в этом браузере. Экспортируй копию, чтобы перенести его на другое устройство.</p>
             <div className="stats-grid"><Stat icon={<Wallet />} label="Баланс" value={fmt(balance)} suffix="COINS" /><Stat icon={<Package />} label="Предметов" value={String(inventory.length)} /><Stat icon={<Trophy />} label="Стоимость коллекции" value={fmt(ownedValue)} suffix="COINS" /><Stat icon={<Activity />} label="Попаданий в фарме" value={fmt(farmHits)} /></div>
             <div className="profile-columns"><div className="profile-box"><div className="panel-title"><span>МОЙ ИНВЕНТАРЬ</span><b>{inventory.length} ITEMS</b></div>{inventory.length ? <div className="inventory-grid">{inventory.map((item) => <div key={item.uid} className="inventory-item"><SkinArtwork skin={item} /><span>{item.name}</span><small>{rarityName[item.rarity]}</small><b>◈ {fmt(item.value)}</b><button className="inventory-sell" onClick={() => sellSkin(item.uid)}>ПРОДАТЬ · +{fmt(Math.floor(item.value * 0.7))}</button></div>)}</div> : <EmptyState text="Здесь появятся твои первые дропы" />}</div><div className="profile-box history-box"><div className="panel-title"><span>ИСТОРИЯ</span><History size={15} /></div>{history.length ? history.slice(0, 9).map((entry) => <div className="history-row" key={entry.id}><span className={"history-icon " + entry.tone}><Activity size={14} /></span><div><b>{entry.label}</b><small>{entry.detail}</small></div><time>{new Date(entry.time).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}</time></div>) : <EmptyState text="История пока пуста" />}</div></div>
           </section>}

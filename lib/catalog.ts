@@ -28,15 +28,46 @@ export const SKINS: Skin[] = [
   { id: "mac10-neon", name: "MAC-10 | Neon Rider", rarity: "Classified", value: 450 },
   { id: "mp9-hot", name: "MP9 | Hot Rod", rarity: "Restricted", value: 260 },
   { id: "galil-candy", name: "Galil AR | Sugar Rush", rarity: "Classified", value: 780 },
-  { id: "p90-asiimov", name: "P90 | Asiimov", rarity: "Classified", value: 350 }
+  { id: "p90-asiimov", name: "P90 | Asiimov", rarity: "Classified", value: 350 },
+  { id: "ak-bloodsport", name: "AK-47 | Bloodsport", rarity: "Covert", value: 9500 },
+  { id: "ak-vulcan", name: "AK-47 | Vulcan", rarity: "Covert", value: 8000 },
+  { id: "awp-hyper-beast", name: "AWP | Hyper Beast", rarity: "Covert", value: 3900 },
+  { id: "awp-wildfire", name: "AWP | Wildfire", rarity: "Covert", value: 4200 },
+  { id: "m4a4-emperor", name: "M4A4 | The Emperor", rarity: "Covert", value: 3500 },
+  { id: "m4a1-golden-coil", name: "M4A1-S | Golden Coil", rarity: "Covert", value: 2200 },
+  { id: "m4a1-hyper-beast", name: "M4A1-S | Hyper Beast", rarity: "Covert", value: 3500 },
+  { id: "deagle-code-red", name: "Desert Eagle | Code Red", rarity: "Covert", value: 3500 },
+  { id: "deagle-blaze", name: "Desert Eagle | Blaze", rarity: "Restricted", value: 3500 },
+  { id: "usp-neo-noir", name: "USP-S | Neo-Noir", rarity: "Covert", value: 2200 },
+  { id: "glock-water-elemental", name: "Glock-18 | Water Elemental", rarity: "Classified", value: 900 },
+  { id: "p250-asiimov", name: "P250 | Asiimov", rarity: "Classified", value: 800 },
+  { id: "five-seven-hyper-beast", name: "Five-SeveN | Hyper Beast", rarity: "Classified", value: 500 },
+  { id: "mp7-bloodsport", name: "MP7 | Bloodsport", rarity: "Classified", value: 350 },
+  { id: "ump-primal-saber", name: "UMP-45 | Primal Saber", rarity: "Classified", value: 500 },
+  { id: "aug-chameleon", name: "AUG | Chameleon", rarity: "Covert", value: 1800 },
+  { id: "sg-integrale", name: "SG 553 | Integrale", rarity: "Covert", value: 1500 },
+  { id: "famas-afterimage", name: "FAMAS | Afterimage", rarity: "Classified", value: 500 },
+  { id: "tec9-fuel-injector", name: "Tec-9 | Fuel Injector", rarity: "Classified", value: 450 },
+  { id: "mac10-stalker", name: "MAC-10 | Stalker", rarity: "Covert", value: 1300 },
+  { id: "p90-death-by-kitty", name: "P90 | Death by Kitty", rarity: "Covert", value: 2200 },
+  { id: "nova-hyper-beast", name: "Nova | Hyper Beast", rarity: "Classified", value: 600 },
+  { id: "ssg-dragonfire", name: "SSG 08 | Dragonfire", rarity: "Covert", value: 900 },
+  { id: "butterfly-fade", name: "★ Butterfly Knife | Fade", rarity: "Rare Special", value: 160000 },
+  { id: "m9-doppler", name: "★ M9 Bayonet | Doppler", rarity: "Rare Special", value: 85000 },
+  { id: "bayonet-tiger-tooth", name: "★ Bayonet | Tiger Tooth", rarity: "Rare Special", value: 32000 },
+  { id: "gloves-fade", name: "★ Specialist Gloves | Fade", rarity: "Rare Special", value: 45000 },
+  { id: "sport-gloves-vice", name: "★ Sport Gloves | Vice", rarity: "Rare Special", value: 180000 },
+  { id: "glock-gamma-doppler", name: "Glock-18 | Gamma Doppler", rarity: "Rare Special", value: 30000 }
 ];
 
+const skinIds = SKINS.map((skin) => skin.id);
+
 export const CASES = [
-  { id: "starter", name: "FIRST DROP", subtitle: "Первый шаг", price: 250, accent: "mint", drops: ["mp9-hot", "usp-cortex", "famas-mecha", "ak-redline", "awp-asiimov"] },
-  { id: "neon", name: "NEON VISION", subtitle: "Сияй ярче", price: 650, accent: "violet", drops: ["p90-asiimov", "mac10-neon", "ak-neon-rider", "m4a1-printstream", "glock-fade"] },
-  { id: "elite", name: "BLACK ELITE", subtitle: "Только лучшее", price: 1400, accent: "gold", drops: ["usp-kill-confirmed", "ak-asiimov", "m4a4-desolate", "m4a4-howl", "karambit-doppler"] },
-  { id: "dragon", name: "DRAGON LORE", subtitle: "Легенда внутри", price: 3200, accent: "red", drops: ["awp-redline", "awp-asiimov", "awp-dragon-lore", "glock-fade", "m4a4-howl"] }
-] as const;
+  { id: "starter", name: "FIRST DROP", subtitle: "Первый шаг", price: 250, accent: "mint", drops: skinIds.slice(0, 30) },
+  { id: "neon", name: "NEON VISION", subtitle: "Сияй ярче", price: 650, accent: "violet", drops: skinIds.slice(8, 38) },
+  { id: "elite", name: "BLACK ELITE", subtitle: "Только лучшее", price: 1400, accent: "gold", drops: skinIds.slice(15, 45) },
+  { id: "dragon", name: "DRAGON LORE", subtitle: "Легенда внутри", price: 3200, accent: "red", drops: [...skinIds.slice(20, 50), ...skinIds.slice(0, 0)] }
+];
 
 export const RARITY_COLORS: Record<Rarity, string> = {
   Consumer: "#b0c3d9",

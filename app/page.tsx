@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  Activity, ArrowDownUp, ArrowLeftRight, Box, Check, ChevronRight, CircleHelp,
+  Activity, ArrowDownUp, ArrowLeftRight, Box, Check, ChevronRight, CircleHelp, Settings, Volume2, VolumeX, Search, SlidersHorizontal, ArrowUp,
   Coins, Crosshair, Crown, Download, Gift, History, Home, Menu, MousePointer2, Package,
   Pickaxe, Plus, RotateCw, Shield, Sparkles, Target, Ticket, Trophy, Upload, UserRound,
   Wallet, X, Zap
@@ -43,9 +43,16 @@ export default function HomePage() {
   const [opening, setOpening] = useState(false);
   const [rouletteItems, setRouletteItems] = useState<Skin[]>([]);
   const [lastDrop, setLastDrop] = useState<Skin | null>(null);
-  const [upgradeInput, setUpgradeInput] = useState<string | null>(null);
-  const [upgradeTarget, setUpgradeTarget] = useState<Skin | null>(null);
+  const [upgradeSources, setUpgradeSources] = useState<string[]>([]);
+  const [upgradeTargetId, setUpgradeTargetId] = useState<string | null>(null);
+  const [upgradeBoost, setUpgradeBoost] = useState(0);
+  const [upgradeSearch, setUpgradeSearch] = useState("");
+  const [upgradeSort, setUpgradeSort] = useState<"asc" | "desc">("asc");
+  const [upgradeRotation, setUpgradeRotation] = useState(0);
   const [upgradeBusy, setUpgradeBusy] = useState(false);
+  const [upgradeFast, setUpgradeFast] = useState(false);
+  const [upgradeSound, setUpgradeSound] = useState(true);
+  const [upgradeSettings, setUpgradeSettings] = useState(false);
   const [contractIds, setContractIds] = useState<string[]>([]);
   const [contractBusy, setContractBusy] = useState(false);
   const [farmHits, setFarmHits] = useState(0);
@@ -151,9 +158,17 @@ export default function HomePage() {
 
   const ownedValue = useMemo(() => inventory.reduce((sum, item) => sum + item.value, 0), [inventory]);
   const activeCase = CASES.find((item) => item.id === selectedCase) ?? CASES[0];
-  const selectedSkin = inventory.find((item) => item.uid === upgradeInput);
+  const selectedUpgradeItems = inventory.filter((item) => upgradeSources.includes(item.uid));
+  const upgradeSourceValue = selectedUpgradeItems.reduce((sum, item) => sum + item.value, 0) + upgradeBoost;
+  const upgradeTarget = catalog.find((item) => item.id === upgradeTargetId) ?? null;
   const contractItems = inventory.filter((item) => contractIds.includes(item.uid));
-  const upgradeChance = selectedSkin && upgradeTarget ? Math.min(82, Math.max(8, Math.round(selectedSkin.value / upgradeTarget.value * 100))) : 0;
+  const upgradeChance = upgradeTarget && upgradeSourceValue > 0
+    ? Math.min(95, Math.max(0.5, upgradeSourceValue / upgradeTarget.value * 100))
+    : 0;
+  const upgradeTargetItems = catalog
+    .filter((item) => (upgradeSourceValue <= 0 || item.value > upgradeSourceValue) && item.name.toLowerCase().includes(upgradeSearch.toLowerCase()))
+    .slice()
+    .sort((a, b) => upgradeSort === "asc" ? a.value - b.value : b.value - a.value);
 
   function addLog(label: string, detail: string, tone = "mint") {
     setHistory((prev) => [{ id: crypto.randomUUID(), label, detail, time: Date.now(), tone }, ...prev].slice(0, 30));
@@ -192,34 +207,60 @@ export default function HomePage() {
     }
   }
 
+  function toggleUpgradeSource(uid: string) {
+    setUpgradeSources((current) => current.includes(uid)
+      ? current.filter((id) => id !== uid)
+      : current.length < 6 ? [...current, uid] : current);
+  }
+
+  function chooseUpgradePreset(value: number, isChance = false) {
+    if (upgradeSourceValue <= 0) { setToast("Сначала выбери предметы из инвентаря"); return; }
+    const desired = isChance ? upgradeSourceValue / (value / 100) : upgradeSourceValue * value;
+    const candidates = catalog.filter((item) => item.value > upgradeSourceValue);
+    const pool = candidates.length ? candidates : catalog;
+    const nearest = pool.reduce((best, item) =>
+      Math.abs(item.value - desired) < Math.abs(best.value - desired) ? item : best, pool[0]);
+    setUpgradeTargetId(nearest?.id ?? null);
+  }
+
   async function runUpgrade() {
-    if (!selectedSkin || !upgradeTarget || upgradeBusy) return;
-    const fee = 100;
-    if (balance < fee) { setToast("Не хватает коинов для апгрейда"); return; }
-    setBalance((v) => v - fee);
+    if (!selectedUpgradeItems.length || !upgradeTarget || upgradeBusy) return;
+    if (upgradeBoost > balance) { setToast("Недостаточно коинов для доплаты"); return; }
+    const submitted = selectedUpgradeItems.slice();
+    const submittedIds = submitted.map((item) => item.uid);
+    const boost = upgradeBoost;
+    setBalance((value) => value - boost);
     setUpgradeBusy(true);
     try {
       const response = await fetch("/api/upgrade", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sourceId: selectedSkin.id, targetId: upgradeTarget.id })
+        body: JSON.stringify({ sourceIds: submitted.map((item) => item.id), targetId: upgradeTarget.id, boost })
       });
       if (!response.ok) throw new Error("Upgrade failed");
       const data = await response.json();
-      await new Promise((resolve) => window.setTimeout(resolve, 3800));
-      setInventory((prev) => prev.filter((item) => item.uid !== selectedSkin.uid));
-      if (data.won) {
+      const chance = Number(data.chance ?? upgradeChance);
+      const zone = chance * 3.6;
+      const finalAngle = data.won ? 135 + zone * 0.52 : 135 + zone + (360 - zone) * 0.52;
+      const currentAngle = ((upgradeRotation % 360) + 360) % 360;
+      const spins = upgradeFast ? 3 : 6;
+      setUpgradeRotation(upgradeRotation + spins * 360 + finalAngle - currentAngle);
+      await new Promise((resolve) => window.setTimeout(resolve, upgradeFast ? 2100 : 6200));
+      const removed = new Set(submittedIds);
+      setInventory((prev) => prev.filter((item) => !removed.has(item.uid)));
+      if (data.won && data.drop) {
         awardSkin(data.drop, "Успешный апгрейд");
         setToast("Апгрейд успешен!");
       } else {
-        addLog("Апгрейд не удался", selectedSkin.name, "red");
-        setToast("Не повезло. Предмет сгорел.");
+        addLog("Апгрейд не удался", submitted.map((item) => item.name).join(", "), "red");
+        setToast("Не повезло. Предметы сгорели.");
       }
-      setUpgradeInput(null);
-      setUpgradeTarget(null);
+      setUpgradeSources([]);
+      setUpgradeTargetId(null);
+      setUpgradeBoost(0);
     } catch {
-      setBalance((v) => v + fee);
-      setToast("Ошибка апгрейда. Комиссия возвращена.");
+      setBalance((value) => value + boost);
+      setToast("Ошибка апгрейда. Доплата возвращена.");
     } finally {
       setUpgradeBusy(false);
     }
@@ -256,7 +297,7 @@ export default function HomePage() {
     const payout = Math.max(1, Math.floor(item.value));
     setInventory((prev) => prev.filter((entry) => entry.uid !== uid));
     setContractIds((prev) => prev.filter((id) => id !== uid));
-    if (upgradeInput === uid) setUpgradeInput(null);
+    setUpgradeSources((ids) => ids.filter((id) => id !== uid));
     setBalance((prev) => prev + payout);
     addLog("Продажа предмета", `${item.name} · +${fmt(payout)} коинов`);
     setToast(`Продано за ${fmt(payout)} коинов`);
@@ -314,8 +355,9 @@ export default function HomePage() {
       setFarmHits(Number.isFinite(data.farmHits) ? Math.max(0, Math.floor(data.farmHits)) : 0);
       setFarmBonus(Boolean(data.farmBonus));
       setContractIds([]);
-      setUpgradeInput(null);
-      setUpgradeTarget(null);
+      setUpgradeSources([]);
+      setUpgradeTargetId(null);
+      setUpgradeBoost(0);
       setLastDrop(null);
       setToast("Резервная копия восстановлена");
     } catch {
@@ -400,7 +442,7 @@ export default function HomePage() {
               <div className="case-grid">
                 {CASES.map((item, index) => <motion.button whileHover={{ y: -7 }} whileTap={{ scale: .98 }} key={item.id} onClick={() => { setSelectedCase(item.id); setLastDrop(null); setCaseDetailOpen(true); }} className={selectedCase === item.id ? "case-card selected " + item.accent : "case-card " + item.accent}>
                   <div className="case-card-top"><span>CASE / 0{index + 1}</span><span className="case-status">AVAILABLE</span></div>
-                  <div className="case-visual"><div className="case-aura" /><div className="case-box"><div className="case-box-lid" /><div className="case-box-face"><b>BD</b><small>DROP SERIES</small></div><div className="case-box-side" /></div><div className="case-spark spark-a">✦</div><div className="case-spark spark-b">✧</div></div>
+                  <div className="case-visual case-visual-art"><div className="case-aura" />{[0,1,2].map((offset) => { const skin = catalog.find((entry) => entry.id === item.drops[offset]) ?? SKINS.find((entry) => entry.id === item.drops[offset])!; return <div className={"case-weapon case-weapon-" + offset} key={skin.id}><SkinArtwork skin={skin} large /></div>; })}<span className="case-art-tag">BOUNCE / DROP</span></div>
                   <div className="case-card-info"><div><h3>{item.name}</h3><p>{item.subtitle}</p></div><div className="case-price"><span>◈</span>{fmt(item.price)}</div></div>
                   <div className="case-card-bottom"><span>СОДЕРЖИМОЕ КЕЙСА</span><ChevronRight size={15} /></div>
                 </motion.button>)}
@@ -431,15 +473,87 @@ export default function HomePage() {
             </div>}
           </section>}
 
-          {section === "upgrade" && <section className="view-section">
-            <PageTitle eyebrow="РИСКНИ И ПОДНИМИ СТАВКИ" title="Апгрейд" text="Прокачай свой инвентарь. Один предмет — одна попытка." />
-            <div className="upgrade-layout">
-              <div className="upgrade-select-panel">
-                <div className="panel-title"><span>01 / ТВОЙ ПРЕДМЕТ</span><b>{inventory.length} ПРЕДМЕТОВ</b></div>
-                <div className="skin-picker">{inventory.length ? inventory.map((item) => <button key={item.uid} className={upgradeInput === item.uid ? "skin-pick active" : "skin-pick"} onClick={() => setUpgradeInput(item.uid)}><SkinArtwork skin={item} /><span>{item.name}</span><b>◈ {fmt(item.value)}</b></button>) : <EmptyState text="Инвентарь пока пуст" />}</div>
+          {section === "upgrade" && <section className="view-section upgrade-view">
+            <div className="upgrade-topline">
+              <div className="upgrade-tools">
+                <button className={upgradeSettings ? "upgrade-tool active" : "upgrade-tool"} onClick={() => setUpgradeSettings((value) => !value)} aria-label="Настройки"><Settings size={17} /></button>
+                <button className={upgradeFast ? "upgrade-tool active" : "upgrade-tool"} onClick={() => setUpgradeFast((value) => !value)} aria-label="Быстрая анимация"><Zap size={17} /></button>
+                <button className="upgrade-tool" onClick={() => setUpgradeSound((value) => !value)} aria-label="Звук">{upgradeSound ? <Volume2 size={17} /> : <VolumeX size={17} />}</button>
               </div>
-              <div className={upgradeBusy ? "upgrade-center upgrade-running" : "upgrade-center"}><div className="upgrade-wheel" style={{ background: `conic-gradient(var(--mint) 0deg ${upgradeChance * 3.6}deg, rgba(255,255,255,.055) ${upgradeChance * 3.6}deg 360deg)` }}><div className="wheel-inner"><Crosshair size={30} /><span>{upgradeChance}%</span><small>ШАНС</small></div></div><ArrowDownUp size={23} className="upgrade-arrow" /><div className="upgrade-fee">КОМИССИЯ <b>◈ 100</b></div><button className="primary-btn upgrade-btn" disabled={!selectedSkin || !upgradeTarget || upgradeBusy} onClick={runUpgrade}>{upgradeBusy ? "ПРОВЕРКА..." : "ПРОКАЧАТЬ"}</button></div>
-              <div className="upgrade-select-panel target-panel"><div className="panel-title"><span>02 / ЦЕЛЬ</span><b>ВЫБЕРИ ПРЕДМЕТ</b></div><div className="skin-picker">{catalog.filter((skin) => skin.value >= (selectedSkin?.value ?? 0) * 1.15).slice(0, 14).map((item) => <button key={item.id} className={upgradeTarget?.id === item.id ? "skin-pick active" : "skin-pick"} onClick={() => setUpgradeTarget(item)}><SkinArtwork skin={item} /><span>{item.name}</span><b>◈ {fmt(item.value)}</b></button>)}</div></div>
+              <div className="upgrade-heading"><span>BOUNCE DROP / SYSTEM 02</span><h1>МОДЕРНИЗАЦИЯ ОРУЖИЯ <em>2.0</em></h1></div>
+              <div className="upgrade-status"><i /> SYSTEM ONLINE</div>
+              {upgradeSettings && <div className="upgrade-settings-pop"><b>ПАРАМЕТРЫ АПГРЕЙДА</b><button onClick={() => setUpgradeFast((value) => !value)}><Zap size={14} /> Быстрая анимация <span>{upgradeFast ? "ВКЛ" : "ВЫКЛ"}</span></button><button onClick={() => setUpgradeSound((value) => !value)}>{upgradeSound ? <Volume2 size={14} /> : <VolumeX size={14} />} Звуковые эффекты <span>{upgradeSound ? "ВКЛ" : "ВЫКЛ"}</span></button></div>}
+            </div>
+
+            <div className="upgrade-arena">
+              <div className="upgrade-feature-card upgrade-source-card">
+                <div className="upgrade-feature-head"><div><small>01 / SOURCE</small><h3>Выберите до 6 предметов на апгрейд</h3></div><b>{selectedUpgradeItems.length}<i>/6</i></b></div>
+                <div className="upgrade-source-slots">
+                  {Array.from({ length: 6 }).map((_, index) => {
+                    const item = selectedUpgradeItems[index];
+                    return <div className={item ? "upgrade-source-slot filled" : "upgrade-source-slot"} key={index}>
+                      {item ? <><SkinArtwork skin={item} /><span>{item.name}</span><b>◈ {fmt(item.value)}</b></> : <><Plus size={19} /><small>СЛОТ {index + 1}</small></>}
+                    </div>;
+                  })}
+                </div>
+                <div className="upgrade-feature-foot"><span>СУММА ПРЕДМЕТОВ</span><b>◈ {fmt(selectedUpgradeItems.reduce((sum, item) => sum + item.value, 0))}</b></div>
+              </div>
+
+              <div className="upgrade-dial-panel">
+                <div className="upgrade-dial-label"><span>PROBABILITY ENGINE</span><b>{upgradeBusy ? "CALCULATING" : "LIVE CHANCE"}</b></div>
+                <div className={upgradeBusy ? "upgrade-dial is-spinning" : "upgrade-dial"} style={{ "--chance-angle": (upgradeChance * 3.6) + "deg" } as React.CSSProperties}>
+                  <div className="upgrade-dial-track" />
+                  <div className="upgrade-dial-ticks" />
+                  <div className="upgrade-dial-zone" />
+                  <div className="upgrade-dial-needle" style={{ transform: "rotate(" + upgradeRotation + "deg)" }}><i /></div>
+                  <div className="upgrade-dial-core"><strong>{upgradeChance.toFixed(2).replace(".", ",")}%</strong><span>{upgradeChance >= 50 ? "ХОРОШИЙ ШАНС" : upgradeChance > 0 ? "НЕПЛОХОЙ ШАНС" : "ВЫБЕРИ ПРЕДМЕТЫ"}</span></div>
+                </div>
+                <div className="upgrade-dial-legend"><span><i /> ЗОНА ВЫИГРЫША</span><span>ШАНС: {upgradeChance.toFixed(2).replace(".", ",")}%</span></div>
+              </div>
+
+              <div className="upgrade-feature-card upgrade-target-card">
+                <div className="upgrade-feature-head"><div><small>02 / TARGET</small><h3>Выберите оружие, которое хотите получить</h3></div><Target size={19} /></div>
+                <div className="upgrade-target-showcase">
+                  {upgradeTarget ? <><div className="target-art-glow" /><SkinArtwork skin={upgradeTarget} large /><strong>{upgradeTarget.name}</strong><b>◈ {fmt(upgradeTarget.value)}</b></> : <><div className="target-empty-art"><Crosshair size={48} /></div><strong>ЦЕЛЬ НЕ ВЫБРАНА</strong><span>Выбери предмет из каталога ниже</span></>}
+                </div>
+                <div className="upgrade-feature-foot"><span>ЦЕЛЕВАЯ СТОИМОСТЬ</span><b>◈ {fmt(upgradeTarget?.value ?? 0)}</b></div>
+              </div>
+            </div>
+
+            <div className="upgrade-control-row">
+              <div className="upgrade-boost-panel">
+                <div className="upgrade-control-label"><span><Wallet size={15} /> ДОБАВИТЬ БАЛАНС</span><b>◈ {fmt(upgradeBoost)}</b></div>
+                <input aria-label="Доплата балансом" type="range" min="0" max={Math.max(100, balance)} step="50" value={Math.min(upgradeBoost, Math.max(100, balance))} onChange={(event) => setUpgradeBoost(Math.min(balance, Number(event.target.value)))} />
+                <div className="upgrade-range-meta"><span>0 COINS</span><span>ДОСТУПНО: {fmt(balance)}</span></div>
+              </div>
+              <button className="upgrade-launch" disabled={!selectedUpgradeItems.length || !upgradeTarget || upgradeBusy} onClick={runUpgrade}>
+                {upgradeBusy ? <><RotateCw className="spin" size={19} /> МОДЕРНИЗАЦИЯ...</> : <><ArrowUp size={21} /><span>ПРОКАЧАТЬ</span><small>ЗАПУСТИТЬ АПГРЕЙД</small></>}
+              </button>
+              <div className="upgrade-presets">
+                <span>БЫСТРЫЙ ВЫБОР</span>
+                <div>{[["x2",2,false],["x5",5,false],["x10",10,false],["30%",30,true],["3%",3,true],["75%",75,true]].map(([label,value,isChance]) => <button key={String(label)} onClick={() => chooseUpgradePreset(Number(value), Boolean(isChance))}>{label}</button>)}</div>
+              </div>
+            </div>
+
+            <div className="upgrade-inventory-columns">
+              <div className="upgrade-catalog-panel">
+                <div className="upgrade-catalog-head"><div><small>YOUR COLLECTION</small><h2><Package size={18} /> Мои предметы <b>{inventory.length}</b></h2></div><span>ВЫБРАНО {selectedUpgradeItems.length}/6</span></div>
+                {inventory.length ? <div className="upgrade-item-grid">{inventory.map((item) => {
+                  const active = upgradeSources.includes(item.uid);
+                  return <button key={item.uid} className={active ? "upgrade-item-card selected" : "upgrade-item-card"} onClick={() => toggleUpgradeSource(item.uid)} style={{ "--item-rarity": RARITY_COLORS[item.rarity] } as React.CSSProperties}>
+                    <span className="upgrade-item-price">◈ {fmt(item.value)}</span><SkinArtwork skin={item} /><strong>{item.name}</strong>{active && <i className="upgrade-item-check"><Check size={12} /></i>}
+                  </button>;
+                })}</div> : <EmptyState text="Инвентарь пуст. Открой кейс, чтобы получить первые предметы." />}
+              </div>
+              <div className="upgrade-catalog-panel">
+                <div className="upgrade-catalog-head"><div><small>TARGET MARKET</small><h2><Crosshair size={18} /> Выберите предмет <b>{catalog.length}</b></h2></div><div className="upgrade-catalog-tools"><label><Search size={14} /><input value={upgradeSearch} onChange={(event) => setUpgradeSearch(event.target.value)} placeholder="Поиск скина..." /></label><select value={upgradeSort} onChange={(event) => setUpgradeSort(event.target.value as "asc" | "desc")} aria-label="Сортировка по цене"><option value="asc">Цена ↑</option><option value="desc">Цена ↓</option></select></div></div>
+                <div className="upgrade-item-grid target-grid">{upgradeTargetItems.map((item) => {
+                  const active = upgradeTargetId === item.id;
+                  return <button key={item.id} className={active ? "upgrade-item-card target-item selected" : "upgrade-item-card target-item"} onClick={() => setUpgradeTargetId(item.id)} style={{ "--item-rarity": RARITY_COLORS[item.rarity] } as React.CSSProperties}>
+                    <span className="upgrade-item-price">◈ {fmt(item.value)}</span><SkinArtwork skin={item} /><strong>{item.name}</strong>{active && <i className="upgrade-item-check"><Check size={12} /></i>}
+                  </button>;
+                })}</div>
+              </div>
             </div>
           </section>}
 
